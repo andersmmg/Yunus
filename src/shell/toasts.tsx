@@ -1,5 +1,6 @@
 import { create } from "zustand";
 
+import { ICONS } from "../editor/figure/icons";
 import { t } from "../lib/i18n";
 import { useLocale } from "../state/language";
 
@@ -72,7 +73,11 @@ export function ToastHost() {
             aria-label={t("Dismiss")}
             onClick={() => dismiss(item.id)}
           >
-            ×
+            <span
+              className="tool-icon"
+              aria-hidden="true"
+              dangerouslySetInnerHTML={{ __html: ICONS.close }}
+            />
           </button>
         </div>
       ))}

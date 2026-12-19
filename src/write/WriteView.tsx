@@ -26,6 +26,7 @@ import { chapterOf, neighborScene, scenesUnder } from "./tree";
 import { ThreadBoard } from "./ThreadBoard";
 import { TrashView } from "./TrashView";
 import * as api from "./api";
+import { ICONS } from "../editor/figure/icons";
 import { t } from "../lib/i18n";
 import { useDocClaim } from "../state/docs";
 import { useLocale } from "../state/language";
@@ -146,23 +147,31 @@ function WriteBar({ mode, sceneId }: { mode: WriteMode; sceneId: string | null }
         <>
           <button
             type="button"
-            className="btn btn-sm"
+            className="btn btn-sm btn-icon"
             disabled={!hasPrevious}
             title={t("Previous scene ({shortcut})", { shortcut: "Ctrl+Alt+Up" })}
             aria-label={t("Previous scene")}
             onClick={() => stepScene(-1)}
           >
-            ↑
+            <span
+              className="tool-icon"
+              aria-hidden="true"
+              dangerouslySetInnerHTML={{ __html: ICONS.caretUp }}
+            />
           </button>
           <button
             type="button"
-            className="btn btn-sm"
+            className="btn btn-sm btn-icon"
             disabled={!hasNext}
             title={t("Next scene ({shortcut})", { shortcut: "Ctrl+Alt+Down" })}
             aria-label={t("Next scene")}
             onClick={() => stepScene(1)}
           >
-            ↓
+            <span
+              className="tool-icon"
+              aria-hidden="true"
+              dangerouslySetInnerHTML={{ __html: ICONS.caretDown }}
+            />
           </button>
           <button
             type="button"

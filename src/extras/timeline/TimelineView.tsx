@@ -9,6 +9,7 @@ import {
 } from "react";
 import { create } from "zustand";
 
+import { ICONS } from "../../editor/figure/icons";
 import * as extras from "../api";
 import { PageAutocomplete, matchTitles } from "../common/PageAutocomplete";
 import { WindowedList, type WindowedListHandle } from "../common/WindowedList";
@@ -309,7 +310,12 @@ function FilterBar(props: {
           title={t("Stop filtering by this page")}
           onClick={() => patch({ page: null })}
         >
-          {page.title} <span aria-hidden="true">×</span>
+          {page.title}
+          <span
+            className="tool-icon"
+            aria-hidden="true"
+            dangerouslySetInnerHTML={{ __html: ICONS.close }}
+          />
         </button>
       ) : (
         <div className="tl-page-filter">
@@ -330,26 +336,34 @@ function FilterBar(props: {
       <div className="tl-zoom" role="group" aria-label={t("Zoom")}>
         <button
           type="button"
-          className="btn btn-sm"
+          className="btn btn-sm btn-icon"
           aria-label={t("Zoom out")}
           title={t("Zoom out (Ctrl+wheel)")}
           disabled={!canZoomOut}
           onClick={() => onZoom(-1)}
         >
-          −
+          <span
+            className="tool-icon"
+            aria-hidden="true"
+            dangerouslySetInnerHTML={{ __html: ICONS.minus }}
+          />
         </button>
         <span className="tl-zoom-label" role="status">
           {zoomLabel}
         </span>
         <button
           type="button"
-          className="btn btn-sm"
+          className="btn btn-sm btn-icon"
           aria-label={t("Zoom in")}
           title={t("Zoom in (Ctrl+wheel)")}
           disabled={!canZoomIn}
           onClick={() => onZoom(1)}
         >
-          +
+          <span
+            className="tool-icon"
+            aria-hidden="true"
+            dangerouslySetInnerHTML={{ __html: ICONS.plus }}
+          />
         </button>
       </div>
     </div>

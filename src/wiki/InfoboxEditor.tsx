@@ -10,6 +10,7 @@ import { TitleInput, TitlesInput } from "./fields";
 import { FIELD_KINDS, keyFromLabel, moved, normalizeInfobox } from "./infobox";
 import { useAssetUrl } from "./InfoboxView";
 import { SEMANTIC_FIELDS, fieldLabel, templateFor } from "./templates";
+import { ICONS } from "../editor/figure/icons";
 import { flushAllEditors } from "../editor/saving";
 import { FieldChangesEditor } from "../facts";
 import * as api from "../lib/api";
@@ -389,7 +390,11 @@ export function InfoboxEditor(props: {
                       commitRows(moved(rows, index, -1));
                     }}
                   >
-                    ↑
+                    <span
+                      className="tool-icon"
+                      aria-hidden="true"
+                      dangerouslySetInnerHTML={{ __html: ICONS.caretUp }}
+                    />
                   </button>
                   <button
                     type="button"
@@ -406,7 +411,11 @@ export function InfoboxEditor(props: {
                       commitRows(moved(rows, index, 1));
                     }}
                   >
-                    ↓
+                    <span
+                      className="tool-icon"
+                      aria-hidden="true"
+                      dangerouslySetInnerHTML={{ __html: ICONS.caretDown }}
+                    />
                   </button>
                   <button
                     type="button"
@@ -421,7 +430,11 @@ export function InfoboxEditor(props: {
                       commitRows(rows.filter((r) => r.uid !== row.uid));
                     }}
                   >
-                    ×
+                    <span
+                      className="tool-icon"
+                      aria-hidden="true"
+                      dangerouslySetInnerHTML={{ __html: ICONS.close }}
+                    />
                   </button>
                 </span>
               </li>

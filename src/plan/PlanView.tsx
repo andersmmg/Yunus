@@ -7,6 +7,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 
 import { AiError } from "../ai/client";
 import * as api from "../lib/api";
+import { ICONS } from "../editor/figure/icons";
 import { t } from "../lib/i18n";
 import { errorMessage } from "../lib/rpc";
 import type { Book } from "../lib/types";
@@ -273,21 +274,29 @@ function SceneRow(props: {
         </select>
         <button
           type="button"
-          className="btn btn-sm"
+          className="btn btn-sm btn-icon"
           aria-label={t("Move {name} up", { name })}
           disabled={index === 0}
           onClick={() => onMove(-1)}
         >
-          ↑
+          <span
+            className="tool-icon"
+            aria-hidden="true"
+            dangerouslySetInnerHTML={{ __html: ICONS.caretUp }}
+          />
         </button>
         <button
           type="button"
-          className="btn btn-sm"
+          className="btn btn-sm btn-icon"
           aria-label={t("Move {name} down", { name })}
           disabled={index === count - 1}
           onClick={() => onMove(1)}
         >
-          ↓
+          <span
+            className="tool-icon"
+            aria-hidden="true"
+            dangerouslySetInnerHTML={{ __html: ICONS.caretDown }}
+          />
         </button>
         <button
           type="button"
@@ -359,21 +368,29 @@ function OutlineEditor({ plan }: { plan: PlanState }) {
                 />
                 <button
                   type="button"
-                  className="btn btn-sm"
+                  className="btn btn-sm btn-icon"
                   aria-label={t("Move {name} up", { name })}
                   disabled={i === 0}
                   onClick={() => setChapters(move(chapters, i, -1))}
                 >
-                  ↑
+                  <span
+                    className="tool-icon"
+                    aria-hidden="true"
+                    dangerouslySetInnerHTML={{ __html: ICONS.caretUp }}
+                  />
                 </button>
                 <button
                   type="button"
-                  className="btn btn-sm"
+                  className="btn btn-sm btn-icon"
                   aria-label={t("Move {name} down", { name })}
                   disabled={i === chapters.length - 1}
                   onClick={() => setChapters(move(chapters, i, 1))}
                 >
-                  ↓
+                  <span
+                    className="tool-icon"
+                    aria-hidden="true"
+                    dangerouslySetInnerHTML={{ __html: ICONS.caretDown }}
+                  />
                 </button>
                 <button
                   type="button"

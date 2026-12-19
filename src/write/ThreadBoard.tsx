@@ -12,6 +12,7 @@ import { threadColor, threadRows, THREAD_COLORS, type ThreadCell } from "./chart
 import { openScene, useWrite } from "./store";
 import { addThread, useThreadData } from "./threadData";
 import { displayTitle } from "./tree";
+import { ICONS } from "../editor/figure/icons";
 import { t } from "../lib/i18n";
 import { errorMessage } from "../lib/rpc";
 import { ColorPicker } from "../shell/ColorPicker";
@@ -299,23 +300,31 @@ export function ThreadBoard() {
                         <span className="thread-move">
                           <button
                             type="button"
-                            className="btn btn-sm"
+                            className="btn btn-sm btn-icon"
                             disabled={rowIndex === 0}
                             aria-label={t("Move {thread} up", { thread: thread.name })}
                             title={t("Move up")}
                             onClick={() => moveThread(thread.id, -1)}
                           >
-                            ↑
+                            <span
+                              className="tool-icon"
+                              aria-hidden="true"
+                              dangerouslySetInnerHTML={{ __html: ICONS.caretUp }}
+                            />
                           </button>
                           <button
                             type="button"
-                            className="btn btn-sm"
+                            className="btn btn-sm btn-icon"
                             disabled={rowIndex === rows.length - 1}
                             aria-label={t("Move {thread} down", { thread: thread.name })}
                             title={t("Move down")}
                             onClick={() => moveThread(thread.id, 1)}
                           >
-                            ↓
+                            <span
+                              className="tool-icon"
+                              aria-hidden="true"
+                              dangerouslySetInnerHTML={{ __html: ICONS.caretDown }}
+                            />
                           </button>
                         </span>
                       </th>

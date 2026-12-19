@@ -8,6 +8,7 @@ import "../styles/canvas.scss";
 
 import { lazy, Suspense } from "react";
 
+import { ICONS } from "../editor/figure/icons";
 import * as api from "../lib/api";
 import { subscribeLocale, t } from "../lib/i18n";
 import { errorMessage } from "../lib/rpc";
@@ -109,7 +110,11 @@ export function CanvasLinks({ activeId }: { activeId?: string }) {
           title={t("New canvas")}
           onClick={() => void newCanvas()}
         >
-          +
+          <span
+            className="tool-icon"
+            aria-hidden="true"
+            dangerouslySetInnerHTML={{ __html: ICONS.plus }}
+          />
         </button>
       </div>
       {live.map((c) => (

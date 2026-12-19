@@ -83,6 +83,12 @@
   background: var(--surface-2);
   color: var(--text-muted);
   cursor: pointer;
+
+  & svg {
+    display: block;
+    width: 0.75rem;
+    height: 0.75rem;
+  }
 }
 
 .prose .ai-hunk-accept:hover,
@@ -755,6 +761,14 @@
   color: var(--text-muted);
   cursor: pointer;
   padding: 0 0.25rem;
+  display: inline-flex;
+  align-items: center;
+  align-self: center;
+
+  & .tool-icon svg {
+    width: 0.75rem;
+    height: 0.75rem;
+  }
 }
 
 .ai-chip-remove:hover {

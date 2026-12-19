@@ -1,5 +1,6 @@
 import { useLayoutEffect, useRef, useState } from "react";
 
+import { ICONS } from "../../editor/figure/icons";
 import { t } from "../../lib/i18n";
 import { errorMessage } from "../../lib/rpc";
 import {
@@ -172,23 +173,31 @@ function CalendarEditor(props: { months: MonthRow[]; onChange: (months: MonthRow
                   <span className="calendar-move">
                     <button
                       type="button"
-                      className="btn btn-sm"
+                      className="btn btn-sm btn-icon"
                       aria-label={t("Move month {number} up", { number: index + 1 })}
                       data-action="up"
                       disabled={index === 0}
                       onClick={() => move(index, -1)}
                     >
-                      ↑
+                      <span
+                        className="tool-icon"
+                        aria-hidden="true"
+                        dangerouslySetInnerHTML={{ __html: ICONS.caretUp }}
+                      />
                     </button>
                     <button
                       type="button"
-                      className="btn btn-sm"
+                      className="btn btn-sm btn-icon"
                       aria-label={t("Move month {number} down", { number: index + 1 })}
                       data-action="down"
                       disabled={index === months.length - 1}
                       onClick={() => move(index, 1)}
                     >
-                      ↓
+                      <span
+                        className="tool-icon"
+                        aria-hidden="true"
+                        dangerouslySetInnerHTML={{ __html: ICONS.caretDown }}
+                      />
                     </button>
                     <button
                       type="button"

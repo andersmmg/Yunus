@@ -1,5 +1,7 @@
 /** How page types look across the Atlas. Color comes from tokens, shape keeps types apart without it. */
 
+import type { CSSProperties } from "react";
+
 import { t } from "../../lib/i18n";
 
 export type TypeShape = "circle" | "square" | "diamond" | "hexagon" | "triangle" | "pentagon";
@@ -60,15 +62,19 @@ export function TypeMark({ pageType }: { pageType: string }) {
   const { token, shape } = typeStyle(pageType);
   const fill = `var(${token})`;
   return (
-    <svg className="type-mark" viewBox="-1.1 -1.1 2.2 2.2" aria-hidden="true">
+    <svg
+      className="type-mark"
+      style={{ "--type-mark-color": fill } as CSSProperties}
+      viewBox="-1.1 -1.1 2.2 2.2"
+      aria-hidden="true"
+    >
       {shape === "circle" ? (
-        <circle r="0.9" fill={fill} />
+        <circle r="0.9" />
       ) : (
         <polygon
           points={shapePoints(shape)
             .map(([x, y]) => `${x},${y}`)
             .join(" ")}
-          fill={fill}
         />
       )}
     </svg>

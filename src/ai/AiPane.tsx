@@ -11,6 +11,7 @@ import {
 } from "react";
 
 import * as coreApi from "../lib/api";
+import { ICONS } from "../editor/figure/icons";
 import { t } from "../lib/i18n";
 import { formatNumber } from "../lib/text";
 import { toast } from "../shell/toasts";
@@ -758,7 +759,11 @@ function Header() {
               aria-label={t("Delete this chat")}
               onClick={() => void deleteOpenChat()}
             >
-              🗑
+              <span
+                className="tool-icon"
+                aria-hidden="true"
+                dangerouslySetInnerHTML={{ __html: ICONS.remove }}
+              />
             </button>
           </>
         )}
@@ -769,7 +774,11 @@ function Header() {
           aria-label={t("Close the AI pane")}
           onClick={() => void update({ ai: { paneOpen: false } })}
         >
-          ×
+          <span
+            className="tool-icon"
+            aria-hidden="true"
+            dangerouslySetInnerHTML={{ __html: ICONS.close }}
+          />
         </button>
       </div>
       <ProfilePicker />
@@ -905,7 +914,11 @@ function Composer() {
                 aria-label={t("Remove the selection from {title}", { title: chip.title })}
                 onClick={() => removeChip(chip.id)}
               >
-                ×
+                <span
+                  className="tool-icon"
+                  aria-hidden="true"
+                  dangerouslySetInnerHTML={{ __html: ICONS.close }}
+                />
               </button>
             </span>
           ))}

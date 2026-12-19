@@ -110,6 +110,11 @@
   display: inline-flex;
   align-items: center;
   gap: 0.3125rem;
+
+  & .tool-icon svg {
+    width: 0.75rem;
+    height: 0.75rem;
+  }
   max-width: 16rem;
   padding: 0.125rem 0.5rem;
   border: 1px solid var(--border);
@@ -130,9 +135,12 @@
   }
 }
 
-.chip:not(.is-on) .type-mark,
 .chip:not(.is-on) .chip-dot {
-  opacity: 0.35;
+  background: color-mix(in srgb, var(--tl-color) 35%, var(--bg));
+}
+
+.chip:not(.is-on) .type-mark {
+  fill: color-mix(in srgb, var(--type-mark-color) 35%, var(--bg));
 }
 
 .chip-count {
@@ -151,6 +159,7 @@
   flex: none;
   width: 0.75rem;
   height: 0.75rem;
+  fill: var(--type-mark-color);
 }
 
 .atlas-map-links {
@@ -800,7 +809,6 @@
 
 .map-pin.is-ghost {
   pointer-events: none;
-  opacity: 0.75;
 }
 
 .map-pin-mark {
@@ -813,6 +821,11 @@
   border-radius: 50% 50% 50% 0;
   background: var(--accent);
   transform: rotate(-45deg);
+}
+
+.map-pin.is-ghost .map-pin-mark {
+  border-color: var(--bg);
+  background: color-mix(in srgb, var(--accent) 75%, var(--bg));
 }
 
 .map-pin:hover .map-pin-mark {

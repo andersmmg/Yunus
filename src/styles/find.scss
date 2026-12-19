@@ -45,8 +45,14 @@
 }
 /* Not disabled outright: these can have the keyboard when the matches run out. */
 .find-bar .btn[aria-disabled="true"] {
-  opacity: 0.5;
   cursor: default;
+  color: var(--text-faint);
+  background: color-mix(in srgb, var(--surface-2) 50%, transparent);
+  border-color: color-mix(in srgb, var(--border-strong) 50%, transparent);
+}
+
+.find-bar .btn[aria-disabled="true"] .tool-icon {
+  color: var(--text-faint);
 }
 .find-toggle[aria-pressed="true"],
 .find-toggle[aria-pressed="true"]:hover:not(:disabled) {

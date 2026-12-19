@@ -986,8 +986,14 @@ function AddButtons() {
         disabled={!hasBook}
         onClick={() => void newScene()}
         title={t("Add a scene ({shortcut})", { shortcut: "Ctrl+Alt+Enter" })}
+        aria-label={t("Add a scene")}
       >
-        {t("+ Scene")}
+        <span
+          className="tool-icon"
+          aria-hidden="true"
+          dangerouslySetInnerHTML={{ __html: ICONS.plus }}
+        />
+        {t("Scene")}
       </button>
       <button
         type="button"
@@ -995,8 +1001,14 @@ function AddButtons() {
         disabled={!hasBook}
         onClick={() => void newChapter()}
         title={t("Add a chapter ({shortcut})", { shortcut: "Ctrl+Alt+Shift+N" })}
+        aria-label={t("Add a chapter")}
       >
-        {t("+ Chapter")}
+        <span
+          className="tool-icon"
+          aria-hidden="true"
+          dangerouslySetInnerHTML={{ __html: ICONS.plus }}
+        />
+        {t("Chapter")}
       </button>
       <button
         type="button"
@@ -1004,8 +1016,14 @@ function AddButtons() {
         disabled={!hasBook}
         onClick={() => void newPart()}
         title={t("Add a part")}
+        aria-label={t("Add a part")}
       >
-        {t("+ Part")}
+        <span
+          className="tool-icon"
+          aria-hidden="true"
+          dangerouslySetInnerHTML={{ __html: ICONS.plus }}
+        />
+        {t("Part")}
       </button>
     </div>
   );
@@ -1027,7 +1045,11 @@ function UndoNotice() {
         {t("Undo")}
       </button>
       <button type="button" className="toast-close" aria-label={t("Dismiss")} onClick={dismissUndo}>
-        ×
+        <span
+          className="tool-icon"
+          aria-hidden="true"
+          dangerouslySetInnerHTML={{ __html: ICONS.close }}
+        />
       </button>
     </div>
   );

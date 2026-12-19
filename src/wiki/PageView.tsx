@@ -24,6 +24,7 @@ import {
   REFUSED_TITLE,
 } from "./actions";
 import { cachedPage, primePage, rememberPage, takePrimedPage } from "./pageCache";
+import { ICONS } from "../editor/figure/icons";
 import { wikiPages, type FirstAppearance } from "./api";
 import { articleExtensions } from "./articleExtensions";
 import { ContentsBox } from "./Contents";
@@ -353,7 +354,12 @@ function PageMenu(props: {
           }
         }}
       >
-        {t("More")} <span aria-hidden="true">▾</span>
+        {t("More")}
+        <span
+          className="tool-icon"
+          aria-hidden="true"
+          dangerouslySetInnerHTML={{ __html: ICONS.caretDown }}
+        />
       </button>
       {open && (
         <div className="menu-popup wiki-page-menu-popup" role="menu" onKeyDown={onMenuKey}>
@@ -547,7 +553,11 @@ function ReferencesSection(props: {
                 citationAt(index)?.scrollIntoView({ block: "center" });
               }}
             >
-              ↑
+              <span
+                className="tool-icon"
+                aria-hidden="true"
+                dangerouslySetInnerHTML={{ __html: ICONS.caretUp }}
+              />
             </a>{" "}
             <span>{text}</span>
             {editing && editor && (

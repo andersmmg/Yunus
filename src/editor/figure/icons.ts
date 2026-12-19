@@ -1,7 +1,7 @@
 /** Small line icons for the figure toolbar. Drawn with `currentColor`, so themes apply. */
 
-function svg(body: string, viewBox = "0 0 16 16", strokeWidth = 1.4): string {
-  return `<svg viewBox="${viewBox}" width="16" height="16" fill="none" stroke="currentColor" stroke-width="${strokeWidth}" stroke-linecap="round" aria-hidden="true">${body}</svg>`;
+function svg(body: string, viewBox = "0 0 16 16", strokeWidth = 1.4, extra = ""): string {
+  return `<svg viewBox="${viewBox}" width="16" height="16" fill="none" stroke="currentColor" stroke-width="${strokeWidth}" stroke-linecap="round"${extra ? ` ${extra}` : ""} aria-hidden="true">${body}</svg>`;
 }
 
 const LINES_LEFT = '<path d="M9.5 3.5H14M9.5 6.5H14M9.5 9.5H14M2 12.5H14"/>';
@@ -49,11 +49,11 @@ export const ICONS = {
   undo: svg('<path d="M2.5 6.5h7a3.5 3.5 0 1 1 0 7H6.5 M5.5 3.5 2.5 6.5l3 3"/>'),
   redo: svg('<path d="M13.5 6.5h-7a3.5 3.5 0 1 0 0 7H9.5 M10.5 3.5l3 3-3 3"/>'),
   books: svg('<path d="m16 6l4 14M12 6v14M8 8v12M4 4v16"/>', "0 0 24 24"),
-  caretUp: svg('<path d="M6 15l6-6 6 6"/>', "0 0 24 24"),
-  caretDown: svg('<path d="m6 9 6 6 6-6"/>', "0 0 24 24"),
-  plus: svg('<path d="M12 19V5m7 7H5"/>', "0 0 24 24"),
-  minus: svg('<path d="M5 12h14"/>', "0 0 24 24"),
-  close: svg('<path d="M18 6 6 18M6 6 18 18"/>', "0 0 24 24"),
+  caretUp: svg('<path d="M6 15l6-6 6 6"/>', "0 0 24 24", 1.6),
+  caretDown: svg('<path d="m6 9 6 6 6-6"/>', "0 0 24 24", 1.6),
+  plus: svg('<path d="M12 19V5m7 7H5"/>', "0 0 24 24", 1.6),
+  minus: svg('<path d="M5 12h14"/>', "0 0 24 24", 1.6),
+  close: svg('<path d="M18 6 6 18M6 6 18 18"/>', "0 0 24 24", 1.6),
   split: svg(
     '<path d="M8 3H5A2 2 0 003 5V19a2 2 0 002 2H8m8 0h3a2 2 0 002-2V5A2 2 0 0019 3H16M12 22V2"/>',
     "0 0 24 24",

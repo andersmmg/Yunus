@@ -137,9 +137,9 @@ describe("write", () => {
     await row(page, "Chapter 1").waitFor();
 
     // A new chapter comes with a first scene, ready to write in.
-    await page.getByRole("button", { name: "+ Chapter" }).click();
+    await page.getByRole("button", { name: "Add a chapter" }).click();
     await row(page, "Chapter 2").waitFor();
-    await page.getByRole("button", { name: "+ Scene" }).click();
+    await page.getByRole("button", { name: "Add a scene" }).click();
     await waitUntil(
       async () => (await tree(page, second.id)).byParent(null).length === 2,
       3000,
@@ -1384,7 +1384,7 @@ describe("write", () => {
     await rpc(page, "nodes.delete", { id: first.find("Chapter 1").id });
     await page.locator(".write-empty", { hasText: "Nothing written yet" }).waitFor();
     assert.equal(await page.getByRole("treeitem").count(), 0);
-    await page.getByRole("button", { name: "+ Part" }).click();
+    await page.getByRole("button", { name: "Add a part" }).click();
     await row(page, "Part 1").waitFor();
     await page.locator(".write-empty").waitFor();
     assert.equal(await page.locator(EDITOR).count(), 0);
@@ -1395,7 +1395,7 @@ describe("write", () => {
 
     // Adding a scene to a book of only parts makes a chapter in the part to hold it.
     await page.getByRole("button", { name: "Scene", exact: true }).click();
-    await page.getByRole("button", { name: "+ Scene" }).click();
+    await page.getByRole("button", { name: "Add a scene" }).click();
     await page.locator(EDITOR).waitFor();
     const built = await tree(page, bookId);
     const part = built.find("Part 1");
@@ -2300,7 +2300,7 @@ describe("write", () => {
     const { id: firstBook } = await book(page);
     const first = (await tree(page, firstBook)).find("Scene 1");
     await waitForStored(page, first.id, "Only in the first project.");
-    await page.getByRole("button", { name: "+ Part" }).click();
+    await page.getByRole("button", { name: "Add a part" }).click();
     await row(page, "Part 1").waitFor();
 
     // Discards the first project and starts another, as the File menu would.

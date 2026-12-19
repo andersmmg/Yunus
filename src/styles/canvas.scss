@@ -520,6 +520,10 @@
   text-transform: uppercase;
   color: var(--text-faint);
   padding: 0.25rem 0.75rem;
+
+  & .icon-btn:hover {
+    color: var(--text-muted);
+  }
 }
 
 .canvas-trash {

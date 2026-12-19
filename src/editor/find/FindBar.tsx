@@ -14,6 +14,7 @@ import {
 } from "react";
 import type { Editor } from "@tiptap/core";
 
+import { ICONS } from "../../editor/figure/icons";
 import { t } from "../../lib/i18n";
 import { toast } from "../../shell/toasts";
 import { useLocale } from "../../state/language";
@@ -228,23 +229,31 @@ export function FindBar({
         </button>
         <button
           type="button"
-          className="btn btn-sm"
+          className="btn btn-sm btn-icon"
           aria-label={t("Previous match")}
           title={t("Previous match ({shortcut})", { shortcut: "Shift+Enter" })}
           aria-disabled={state.total === 0}
           onClick={() => controller.step(-1)}
         >
-          ↑
+          <span
+            className="tool-icon"
+            aria-hidden="true"
+            dangerouslySetInnerHTML={{ __html: ICONS.caretUp }}
+          />
         </button>
         <button
           type="button"
-          className="btn btn-sm"
+          className="btn btn-sm btn-icon"
           aria-label={t("Next match")}
           title={t("Next match ({shortcut})", { shortcut: "Enter" })}
           aria-disabled={state.total === 0}
           onClick={() => controller.step(1)}
         >
-          ↓
+          <span
+            className="tool-icon"
+            aria-hidden="true"
+            dangerouslySetInnerHTML={{ __html: ICONS.caretDown }}
+          />
         </button>
         {editable && (
           <button
@@ -263,12 +272,16 @@ export function FindBar({
         )}
         <button
           type="button"
-          className="btn btn-sm"
+          className="btn btn-sm btn-icon"
           aria-label={t("Close find")}
           title={t("Close ({shortcut})", { shortcut: "Esc" })}
           onClick={() => controller.close()}
         >
-          ×
+          <span
+            className="tool-icon"
+            aria-hidden="true"
+            dangerouslySetInnerHTML={{ __html: ICONS.close }}
+          />
         </button>
       </div>
       {canReplace && (

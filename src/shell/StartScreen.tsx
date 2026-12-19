@@ -5,6 +5,7 @@ import { changeInterfaceLanguage, useLocale } from "../state/language";
 import { useSettings } from "../state/settings";
 import { INTERFACE_LANGUAGES, t } from "../lib/i18n";
 import { relativeTime } from "../lib/text";
+import { ICONS } from "../editor/figure/icons";
 import * as api from "../lib/api";
 
 /** Shown when no project is open. */
@@ -62,7 +63,11 @@ export function StartScreen() {
                     aria-label={t("Remove {name} from this list", { name: file.name })}
                     onClick={() => void forget(file.path)}
                   >
-                    ×
+                    <span
+                      className="tool-icon"
+                      aria-hidden="true"
+                      dangerouslySetInnerHTML={{ __html: ICONS.close }}
+                    />
                   </button>
                 </li>
               ))}

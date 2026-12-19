@@ -1,5 +1,6 @@
 import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 
+import { ICONS } from "../../editor/figure/icons";
 import * as extras from "../api";
 import { TypeMark, typeStyle } from "../common/pageTypes";
 import { WindowedList } from "../common/WindowedList";
@@ -103,19 +104,27 @@ const GraphCanvas = memo(function GraphCanvas(props: CanvasProps) {
       <div className="graph-camera">
         <button
           type="button"
-          className="btn btn-sm"
+          className="btn btn-sm btn-icon"
           aria-label={t("Zoom out")}
           onClick={() => engine.current?.zoomBy(1 / BUTTON_ZOOM_FACTOR)}
         >
-          −
+          <span
+            className="tool-icon"
+            aria-hidden="true"
+            dangerouslySetInnerHTML={{ __html: ICONS.minus }}
+          />
         </button>
         <button
           type="button"
-          className="btn btn-sm"
+          className="btn btn-sm btn-icon"
           aria-label={t("Zoom in")}
           onClick={() => engine.current?.zoomBy(BUTTON_ZOOM_FACTOR)}
         >
-          +
+          <span
+            className="tool-icon"
+            aria-hidden="true"
+            dangerouslySetInnerHTML={{ __html: ICONS.plus }}
+          />
         </button>
         <button type="button" className="btn btn-sm" onClick={() => engine.current?.fit()}>
           {t("Fit")}
@@ -603,7 +612,12 @@ function GraphScreen({ pageId }: { pageId?: string }) {
                   title={t("Stop centering on this page")}
                   onClick={() => go({ view: "graph" })}
                 >
-                  {centerPage?.title ?? t("This page")} <span aria-hidden="true">×</span>
+                  {centerPage?.title ?? t("This page")}
+                  <span
+                    className="tool-icon"
+                    aria-hidden="true"
+                    dangerouslySetInnerHTML={{ __html: ICONS.close }}
+                  />
                 </button>
               </>
             )}

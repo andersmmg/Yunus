@@ -13,6 +13,7 @@ import {
   type PointerEvent as ReactPointerEvent,
 } from "react";
 
+import { ICONS } from "../../editor/figure/icons";
 import * as extras from "../api";
 import { useDocSaver } from "../../editor/saving";
 import { PageAutocomplete } from "../common/PageAutocomplete";
@@ -607,19 +608,27 @@ export function MapCanvas({ map, focusPinId, onFocusHandled }: Props) {
           </label>
           <button
             type="button"
-            className="btn btn-sm"
+            className="btn btn-sm btn-icon"
             aria-label={t("Zoom out")}
             onClick={() => zoomBy(1 / BUTTON_ZOOM_FACTOR)}
           >
-            −
+            <span
+              className="tool-icon"
+              aria-hidden="true"
+              dangerouslySetInnerHTML={{ __html: ICONS.minus }}
+            />
           </button>
           <button
             type="button"
-            className="btn btn-sm"
+            className="btn btn-sm btn-icon"
             aria-label={t("Zoom in")}
             onClick={() => zoomBy(BUTTON_ZOOM_FACTOR)}
           >
-            +
+            <span
+              className="tool-icon"
+              aria-hidden="true"
+              dangerouslySetInnerHTML={{ __html: ICONS.plus }}
+            />
           </button>
           <button type="button" className="btn btn-sm" onClick={fit}>
             {t("Fit")}

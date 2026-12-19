@@ -13,6 +13,7 @@ import {
   templateLabel,
   type PageTemplate,
 } from "./templates";
+import { ICONS } from "../editor/figure/icons";
 import { confirm, showDialog } from "../shell/dialogs";
 import { toast } from "../shell/toasts";
 import { useLocale } from "../state/language";
@@ -195,7 +196,11 @@ function TypeEditor(props: { draft: TypeDraft; onDone: () => void }) {
                 disabled={index === 0}
                 onClick={() => change({ fields: moved(draft.fields, index, -1) })}
               >
-                ↑
+                <span
+                  className="tool-icon"
+                  aria-hidden="true"
+                  dangerouslySetInnerHTML={{ __html: ICONS.caretUp }}
+                />
               </button>
               <button
                 type="button"
@@ -204,7 +209,11 @@ function TypeEditor(props: { draft: TypeDraft; onDone: () => void }) {
                 disabled={index === draft.fields.length - 1}
                 onClick={() => change({ fields: moved(draft.fields, index, 1) })}
               >
-                ↓
+                <span
+                  className="tool-icon"
+                  aria-hidden="true"
+                  dangerouslySetInnerHTML={{ __html: ICONS.caretDown }}
+                />
               </button>
               <button
                 type="button"
@@ -212,7 +221,11 @@ function TypeEditor(props: { draft: TypeDraft; onDone: () => void }) {
                 aria-label={t("Remove field {number}", { number: index + 1 })}
                 onClick={() => change({ fields: draft.fields.filter((_, i) => i !== index) })}
               >
-                ×
+                <span
+                  className="tool-icon"
+                  aria-hidden="true"
+                  dangerouslySetInnerHTML={{ __html: ICONS.close }}
+                />
               </button>
             </span>
           </li>
@@ -257,7 +270,11 @@ function TypeEditor(props: { draft: TypeDraft; onDone: () => void }) {
                 disabled={index === 0}
                 onClick={() => change({ sections: moved(draft.sections, index, -1) })}
               >
-                ↑
+                <span
+                  className="tool-icon"
+                  aria-hidden="true"
+                  dangerouslySetInnerHTML={{ __html: ICONS.caretUp }}
+                />
               </button>
               <button
                 type="button"
@@ -266,7 +283,11 @@ function TypeEditor(props: { draft: TypeDraft; onDone: () => void }) {
                 disabled={index === draft.sections.length - 1}
                 onClick={() => change({ sections: moved(draft.sections, index, 1) })}
               >
-                ↓
+                <span
+                  className="tool-icon"
+                  aria-hidden="true"
+                  dangerouslySetInnerHTML={{ __html: ICONS.caretDown }}
+                />
               </button>
               <button
                 type="button"
@@ -274,7 +295,11 @@ function TypeEditor(props: { draft: TypeDraft; onDone: () => void }) {
                 aria-label={t("Remove section {number}", { number: index + 1 })}
                 onClick={() => change({ sections: draft.sections.filter((_, i) => i !== index) })}
               >
-                ×
+                <span
+                  className="tool-icon"
+                  aria-hidden="true"
+                  dangerouslySetInnerHTML={{ __html: ICONS.close }}
+                />
               </button>
             </span>
           </li>

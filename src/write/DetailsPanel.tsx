@@ -8,6 +8,7 @@ import { statuses } from "./shared";
 import { addThread, useThreadData } from "./threadData";
 import { useLive, useWrite } from "./store";
 import { wordsText } from "./WriteStatus";
+import { ICONS } from "../editor/figure/icons";
 import { t } from "../lib/i18n";
 import { errorMessage } from "../lib/rpc";
 import { formatNumber, titleKey } from "../lib/text";
@@ -252,7 +253,11 @@ function Suggestions(props: {
           title={props.actionLabel(page.title)}
           onClick={() => props.onPick(page.pageId)}
         >
-          <span aria-hidden="true">+ </span>
+          <span
+            className="tool-icon"
+            aria-hidden="true"
+            dangerouslySetInnerHTML={{ __html: ICONS.plus }}
+          />
           {page.title}
         </button>
       ))}
@@ -322,7 +327,11 @@ function CastField({
                   aria-label={t("Take {title} out of the cast", { title })}
                   onClick={() => save(cast.filter((id) => id !== pageId))}
                 >
-                  ×
+                  <span
+                    className="tool-icon"
+                    aria-hidden="true"
+                    dangerouslySetInnerHTML={{ __html: ICONS.close }}
+                  />
                 </button>
               </li>
             );

@@ -17,6 +17,7 @@ import {
 import { SortableContext, arrayMove, rectSortingStrategy, useSortable } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
 
+import { ICONS } from "../editor/figure/icons";
 import * as api from "../lib/api";
 import { assetUrlNow } from "../lib/assets";
 import { coverColorValue } from "../lib/colors";
@@ -340,9 +341,11 @@ export function ManageProjectView() {
         ) : (
           <Shelf shelf={shelf} refresh={refresh} onReorder={reorderShelf}>
             <button type="button" className="shelf-add" onClick={() => void addBook(refresh)}>
-              <span className="shelf-add-plus" aria-hidden="true">
-                +
-              </span>
+              <span
+                className="shelf-add-plus"
+                aria-hidden="true"
+                dangerouslySetInnerHTML={{ __html: ICONS.plus }}
+              />
               {t("Add book")}
             </button>
           </Shelf>

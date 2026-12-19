@@ -6,6 +6,7 @@
 import { useEffect, useRef, type KeyboardEvent, type ReactNode } from "react";
 import { create } from "zustand";
 
+import { ICONS } from "../editor/figure/icons";
 import { t } from "../lib/i18n";
 import type { Bootstrap } from "../lib/types";
 import { useAiEnabled } from "../ai/enabled";
@@ -175,7 +176,11 @@ export function FirstRunGuide() {
           title={t("Close the guide")}
           onClick={hide}
         >
-          ×
+          <span
+            className="tool-icon"
+            aria-hidden="true"
+            dangerouslySetInnerHTML={{ __html: ICONS.close }}
+          />
         </button>
       </div>
       <h2 id="guide-title" className="guide-title">

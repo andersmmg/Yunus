@@ -422,6 +422,15 @@
   background: none;
   color: var(--text-muted);
   cursor: pointer;
+
+  & .tool-icon {
+    color: color-mix(in srgb, var(--text) 65%, var(--surface-2));
+  }
+
+  & .tool-icon svg {
+    width: 0.875rem;
+    height: 0.875rem;
+  }
 }
 
 .details-chip-add:hover {
@@ -583,8 +592,19 @@
 
 .binder-add .btn {
   flex: 1;
-  padding-left: 0.25rem;
-  padding-right: 0.25rem;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.25rem;
+  padding: 0.25rem;
+}
+
+.binder-add .btn .tool-icon {
+  color: color-mix(in srgb, var(--text) 65%, var(--surface-2));
+}
+
+.binder-add .btn:disabled {
+  color: color-mix(in srgb, var(--text) 50%, transparent);
 }
 
 .binder-empty {

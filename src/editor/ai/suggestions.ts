@@ -17,6 +17,7 @@ import {
 import { Plugin, PluginKey, type EditorState, type Transaction } from "@tiptap/pm/state";
 import { Decoration, DecorationSet, type EditorView } from "@tiptap/pm/view";
 
+import { ICONS } from "../figure/icons";
 import * as api from "../../lib/api";
 import { errorMessage } from "../../lib/rpc";
 import { t } from "../../lib/i18n";
@@ -114,14 +115,14 @@ function renderSlice(schema: Schema, slice: Slice): HTMLElement {
 
 function hunkButton(
   label: string,
-  symbol: string,
+  content: string,
   className: string,
   run: () => void,
 ): HTMLButtonElement {
   const button = document.createElement("button");
   button.type = "button";
   button.className = `ai-hunk-btn ${className}`;
-  button.textContent = symbol;
+  button.innerHTML = content;
   button.title = label;
   button.setAttribute("aria-label", label);
   // Keeps the selection where it is, and the view from treating this as an edit.
@@ -162,7 +163,7 @@ function hunkWidget(
   actions.appendChild(
     hunkButton(
       t("Reject this change ({shortcut})", { shortcut: "Alt+R" }),
-      "✕",
+      ICONS.close,
       "ai-hunk-reject",
       () => {
         dispatch(view, { type: "reject", suggestionId: suggestion.id, hunkIds: [hunk.id] });

@@ -155,8 +155,11 @@ ol {
   }
 
   &:disabled {
-    opacity: 0.5;
     cursor: default;
+  }
+
+  &:disabled:not(.nav-arrow):not(:has(.tool-icon)) {
+    opacity: 0.5;
   }
 }
 
@@ -191,12 +194,30 @@ ol {
   font-size: 0.8125rem;
 }
 
+.btn-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding-block: 0.25rem;
+  line-height: 0;
+}
+
+.btn:disabled:has(.tool-icon) {
+  background: color-mix(in srgb, var(--surface-2) 50%, transparent);
+  border-color: color-mix(in srgb, var(--border-strong) 50%, transparent);
+}
+
+.btn:disabled:has(.tool-icon) .tool-icon {
+  color: var(--text-faint);
+}
+
 .icon-btn {
   font: inherit;
   width: 1.625rem;
   height: 1.625rem;
   display: inline-grid;
   place-items: center;
+  padding: 0;
   border: none;
   border-radius: var(--radius-lg);
   background: transparent;
@@ -915,7 +936,7 @@ input[type="radio"]:disabled {
   }
 
   &:disabled {
-    opacity: 0.35;
+    color: var(--text-faint);
   }
 }
 
@@ -1006,17 +1027,18 @@ input[type="radio"]:disabled {
 .nav-collapsible-icon {
   display: inline-flex;
   flex: none;
-  width: 0.875rem;
-  height: 0.875rem;
-  margin-left: 0.375rem;
-  color: var(--text-muted);
-  transform: translateY(0.25rem);
+  width: 0.7rem;
+  height: 0.7rem;
+  margin-left: 0.35rem;
+  color: var(--text-faint);
 }
 
 .nav-collapsible-icon svg {
   display: block;
   width: 100%;
   height: 100%;
+  stroke-width: 1.4;
+  shape-rendering: auto;
 }
 
 .nav-collapsible-icon-up,
@@ -1362,6 +1384,15 @@ input[type="radio"]:disabled {
   cursor: pointer;
   font-size: 1rem;
   line-height: 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+}
+
+.toast-close .tool-icon svg {
+  width: 0.875rem;
+  height: 0.875rem;
 }
 
 /* ---- Command palette ------------------------------------------------------ */
@@ -1847,8 +1878,15 @@ input[type="radio"]:disabled {
 }
 
 .shelf-add-plus {
-  font-size: 1.5rem;
-  line-height: 1;
+  display: inline-flex;
+  align-items: center;
+  line-height: 0;
+  color: color-mix(in srgb, var(--text) 65%, var(--surface-2));
+}
+
+.shelf-add-plus svg {
+  width: 1.5rem;
+  height: 1.5rem;
 }
 
 .shelf-hint {
