@@ -220,6 +220,41 @@ export const NAME_DATA = [
       "National Canada rows (GEO=Canada) for Frequency by sex at birth were summed over 1991-2025; rows with blank or '..' values were skipped. Uppercase source names were title-cased and top names appended in frequency order to raise Canada's female and male given lists to 1,000 entries each.",
     licenseText: "StatCan-Open-Licence",
   },
+  {
+    name: "NamingRealm Open Fantasy Name Corpus",
+    version: "all-fantasy-names.csv (downloaded 2026-12-19)",
+    license: "CC BY 4.0",
+    licenseUrl: "https://creativecommons.org/licenses/by/4.0/",
+    source: "https://namingrealm.com/data/",
+    styles: [
+      "Elven",
+      "Dwarven",
+      "Orcish",
+      "Draconic",
+      "Halfling",
+      "Gnome",
+      "Goblin",
+      "Tiefling",
+      "Dragonborn",
+    ],
+    credit:
+      "Fantasy name corpus by NamingRealm (https://namingrealm.com/data/), licensed CC BY 4.0.",
+    changes:
+      "Elven, Dwarven, Orcish, Draconic, Halfling, Gnome, Goblin, Tiefling and Dragonborn example names copied into the fantasy section of src/names/names.json. The generator uses them as a small Markov chain to make new names in each style; existing place data is unchanged.",
+    licenseText: "CC-BY-4.0",
+  },
+  {
+    name: "NameForge Naming Corpus",
+    version: "v1",
+    license: "CC BY 4.0",
+    licenseUrl: "https://creativecommons.org/licenses/by/4.0/",
+    source: "https://nameforge.name/data",
+    styles: ["Fae", "Dwarven", "Halfling", "Gnome", "Dragonborn", "Celestial", "Merfolk"],
+    credit: "Data: NameForge Naming Corpus v1, https://nameforge.name/data (CC BY 4.0).",
+    changes:
+      "Fae adjective and noun blocks, Dwarven clan prefix and suffix blocks, Halfling given and family blocks (halfling family parts split for surname compounds), Dragonborn clan adjectives and nouns, Celestial angel roots and suffixes, Merfolk mermaid roots and suffixes, and Gnome given names copied into the fantasy section of src/names/names.json. The generator combines the blocks into new fantasy names.",
+    licenseText: "CC-BY-4.0",
+  },
 ];
 
 function repositoryUrl(repository) {

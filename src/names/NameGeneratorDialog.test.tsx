@@ -12,6 +12,7 @@ const api = vi.hoisted(() => ({
 
 vi.mock("../lib/api", () => api);
 
+import { ICONS } from "../editor/figure/icons";
 import { DEFAULT_SETTINGS } from "../lib/settings";
 import { emptyQuestionnaire, useQuestionnaire } from "../questionnaire/store";
 import { QuestionnaireView } from "../questionnaire/QuestionnaireView";
@@ -67,6 +68,10 @@ function open(options?: NameGeneratorOptions): Promise<NamePick | null> {
 function partValue(part: "given" | "surname"): string {
   return document.querySelector<HTMLInputElement>(`.name-preview-input[data-part="${part}"]`)!
     .value;
+}
+
+function lockButton(part: "given" | "surname"): HTMLButtonElement {
+  return document.querySelector<HTMLButtonElement>(`.name-preview-lock[data-lock="${part}"]`)!;
 }
 
 function preview(): string {
@@ -134,6 +139,63 @@ function clickPlace(label: string, init: MouseEventInit = {}) {
   );
 }
 
+function mockPlaceListGeometry(list: HTMLDivElement, rowHeight = 20, viewHeight = 100) {
+  const originalRect = HTMLElement.prototype.getBoundingClientRect;
+  Object.defineProperty(list, "clientHeight", { configurable: true, value: viewHeight });
+  Object.defineProperty(list, "scrollHeight", {
+    configurable: true,
+    get: () => list.querySelectorAll('[role="option"]').length * rowHeight,
+  });
+  list.getBoundingClientRect = () =>
+    ({
+      top: 0,
+      bottom: viewHeight,
+      height: viewHeight,
+      left: 0,
+      right: 0,
+      width: 0,
+      x: 0,
+      y: 0,
+      toJSON: () => ({}),
+    }) as DOMRect;
+  HTMLElement.prototype.getBoundingClientRect = function (this: HTMLElement) {
+    const options = [...list.querySelectorAll<HTMLElement>('[role="option"]')];
+    const index = options.indexOf(this);
+    if (index < 0) return originalRect.call(this);
+    const top = index * rowHeight - list.scrollTop;
+    return {
+      top,
+      bottom: top + rowHeight,
+      height: rowHeight,
+      left: 0,
+      right: 0,
+      width: 0,
+      x: 0,
+      y: top,
+      toJSON: () => ({}),
+    } as DOMRect;
+  };
+  return () => {
+    HTMLElement.prototype.getBoundingClientRect = originalRect;
+    Reflect.deleteProperty(list, "clientHeight");
+    Reflect.deleteProperty(list, "scrollHeight");
+  };
+}
+
+function centeredScrollTop(
+  firstIndex: number,
+  lastIndex: number,
+  totalRows: number,
+  rowHeight = 20,
+  viewHeight = 100,
+): number {
+  const top = firstIndex * rowHeight;
+  const bottom = (lastIndex + 1) * rowHeight;
+  const desired = (top + bottom) / 2 - viewHeight / 2;
+  const maxScroll = Math.max(0, totalRows * rowHeight - viewHeight);
+  return Math.max(0, Math.min(maxScroll, desired));
+}
+
 function selectedPlaceLabels(): string[] {
   return [
     ...document.querySelectorAll<HTMLButtonElement>(".name-places-item[aria-selected='true']"),
@@ -168,7 +230,12 @@ describe("name generator dialog", () => {
     expect(document.querySelector(".name-preview .field-label")).toBeNull();
     expect(document.querySelector(".name-generator-places .field-label")).toBeNull();
     expect(searchBox().getAttribute("aria-label")).toBe("Search places");
-    expect(document.querySelectorAll(".name-preview > *")).toHaveLength(4);
+    expect(document.querySelectorAll(".name-preview > *")).toHaveLength(6);
+    expect(document.querySelectorAll(".name-preview .name-preview-lock")).toHaveLength(2);
+    expect(lockButton("given").getAttribute("aria-label")).toBe("Lock first name");
+    expect(lockButton("given").getAttribute("aria-pressed")).toBe("false");
+    expect(lockButton("surname").getAttribute("aria-label")).toBe("Lock last name");
+    expect(lockButton("surname").getAttribute("aria-pressed")).toBe("false");
     const previewButtons = [
       ...document.querySelectorAll<HTMLButtonElement>(".name-preview .name-preview-button"),
     ];
@@ -176,6 +243,9 @@ describe("name generator dialog", () => {
       "New first name",
       "New last name",
     ]);
+    expect(button("New first name").disabled).toBe(false);
+    expect(button("New last name").disabled).toBe(false);
+    expect(button("Regenerate").disabled).toBe(false);
     expect(document.querySelector(".name-generator-actions")!.textContent).not.toContain(
       "New first name",
     );
@@ -233,6 +303,119 @@ describe("name generator dialog", () => {
     rng.mockReturnValue(0);
     act(() => button("Regenerate").click());
     expect(preview()).not.toBe(afterLast);
+  });
+
+  it("keeps a locked first name while the last name changes", () => {
+    mount(<DialogHost />);
+    const rng = vi.spyOn(Math, "random").mockReturnValue(0);
+    open();
+    expect(preview()).toBe("Mary Smith");
+    act(() => lockButton("given").click());
+    expect(lockButton("given").getAttribute("aria-pressed")).toBe("true");
+    expect(lockButton("given").getAttribute("aria-label")).toBe("Unlock first name");
+    expect(lockButton("given").classList.contains("is-locked")).toBe(true);
+    expect(button("New first name").disabled).toBe(true);
+    expect(button("New last name").disabled).toBe(false);
+    expect(button("Regenerate").disabled).toBe(false);
+
+    rng.mockReturnValue(0.5);
+    act(() => button("Regenerate").click());
+    expect(partValue("given")).toBe("Mary");
+    expect(partValue("surname")).not.toBe("Smith");
+
+    const afterRegenerate = preview();
+    act(() => button("New first name").click());
+    expect(preview()).toBe(afterRegenerate);
+    rng.mockReturnValue(0);
+    act(() => button("New last name").click());
+    expect(partValue("given")).toBe("Mary");
+    expect(preview()).not.toBe(afterRegenerate);
+
+    clickPlace("Canada");
+    expect(partValue("given")).toBe("Mary");
+    expect(partValue("surname")).toBeTruthy();
+    act(() => toggleOption("Female").click());
+    expect(partValue("given")).toBe("Mary");
+    expect(activeToggles()).toEqual(["Female"]);
+
+    act(() => lockButton("given").click());
+    expect(lockButton("given").getAttribute("aria-pressed")).toBe("false");
+    expect(lockButton("given").getAttribute("aria-label")).toBe("Lock first name");
+    expect(lockButton("given").classList.contains("is-locked")).toBe(false);
+    expect(button("New first name").disabled).toBe(false);
+    rng.mockReturnValue(0.5);
+    act(() => button("New first name").click());
+    expect(partValue("given")).not.toBe("Mary");
+  });
+
+  it("keeps a locked last name, locks both names and resets locks when used", async () => {
+    mount(<DialogHost />);
+    const rng = vi.spyOn(Math, "random").mockReturnValue(0);
+    const result = open();
+    expect(preview()).toBe("Mary Smith");
+    act(() => lockButton("surname").click());
+    expect(lockButton("surname").getAttribute("aria-label")).toBe("Unlock last name");
+    expect(button("New last name").disabled).toBe(true);
+    expect(button("New first name").disabled).toBe(false);
+    expect(button("Regenerate").disabled).toBe(false);
+    rng.mockReturnValue(0.5);
+    act(() => button("Regenerate").click());
+    expect(partValue("surname")).toBe("Smith");
+    expect(partValue("given")).not.toBe("Mary");
+    act(() => button("New last name").click());
+    expect(partValue("surname")).toBe("Smith");
+    const beforeFirst = preview();
+    rng.mockReturnValue(0);
+    act(() => button("New first name").click());
+    expect(partValue("surname")).toBe("Smith");
+    expect(preview()).not.toBe(beforeFirst);
+
+    act(() => lockButton("given").click());
+    expect(lockButton("given").getAttribute("aria-pressed")).toBe("true");
+    expect(button("New first name").disabled).toBe(true);
+    expect(button("New last name").disabled).toBe(true);
+    expect(button("Regenerate").disabled).toBe(true);
+    const bothLocked = preview();
+    act(() => button("Regenerate").click());
+    expect(preview()).toBe(bothLocked);
+    act(() => button("New first name").click());
+    act(() => button("New last name").click());
+    expect(preview()).toBe(bothLocked);
+    rng.mockReturnValue(0);
+    clickPlace("Canada");
+    expect(preview()).toBe(bothLocked);
+    expect(useSettings.getState().settings.nameGenerator.places).toEqual(["CA"]);
+
+    act(() => button("Use name").click());
+    const picked = await result;
+    expect(picked?.full).toBe(bothLocked);
+    open();
+    expect(lockButton("given").getAttribute("aria-pressed")).toBe("false");
+    expect(lockButton("surname").getAttribute("aria-pressed")).toBe("false");
+    expect(button("Regenerate").disabled).toBe(false);
+  });
+
+  it("uses the shared lock and unlock icons", () => {
+    expect(ICONS.lock).toContain('stroke-width="1.4"');
+    expect(ICONS.unlock).toContain('stroke-width="1.4"');
+    expect(ICONS.lock).not.toBe(ICONS.unlock);
+    const shackle = (svg: string) => svg.match(/<path d="([^"]+)"/)![1];
+
+    mount(<DialogHost />);
+    vi.spyOn(Math, "random").mockReturnValue(0);
+    open();
+    expect(lockButton("given").querySelector("svg")?.getAttribute("stroke-width")).toBe("1.4");
+    expect(lockButton("given").querySelector("path")?.getAttribute("d")).toBe(
+      shackle(ICONS.unlock),
+    );
+    expect(lockButton("surname").querySelector("path")?.getAttribute("d")).toBe(
+      shackle(ICONS.unlock),
+    );
+    act(() => lockButton("given").click());
+    expect(lockButton("given").querySelector("path")?.getAttribute("d")).toBe(shackle(ICONS.lock));
+    expect(lockButton("surname").querySelector("path")?.getAttribute("d")).toBe(
+      shackle(ICONS.unlock),
+    );
   });
 
   it("uses the settings selector control for gender and script", () => {
@@ -483,6 +666,353 @@ describe("name generator dialog", () => {
     }
   });
 
+  it("scrolls the selected place into view when the search is cleared", () => {
+    mount(<DialogHost />);
+    vi.spyOn(Math, "random").mockReturnValue(0);
+    open();
+    const list = document.querySelector<HTMLDivElement>(".name-places")!;
+    const restore = mockPlaceListGeometry(list);
+    try {
+      type(searchBox(), "japan");
+      act(() => options()[0]!.click());
+      expect(selectedOptionLabels()).toEqual(["Japan"]);
+      type(searchBox(), "");
+      const fullOptions = [...list.querySelectorAll<HTMLElement>('[role="option"]')];
+      const index = fullOptions.findIndex((item) => item.textContent === "Japan");
+      expect(index).toBeGreaterThanOrEqual(0);
+      expect(list.scrollTop).toBe(centeredScrollTop(index, index, fullOptions.length));
+      expect(list.scrollTop + 50).toBe((index + 0.5) * 20);
+    } finally {
+      restore();
+    }
+  });
+
+  it("scrolls to a connected group of selected places when the search is cleared", () => {
+    mount(<DialogHost />);
+    vi.spyOn(Math, "random").mockReturnValue(0);
+    open();
+    const list = document.querySelector<HTMLDivElement>(".name-places")!;
+    const restore = mockPlaceListGeometry(list);
+    try {
+      const fullOptions = [...list.querySelectorAll<HTMLElement>('[role="option"]')];
+      const region = fullOptions.findIndex((item) => item.textContent === "North America");
+      const country = fullOptions[region + 1]!;
+      act(() => placeOption("North America").click());
+      clickPlace(country.textContent!, { ctrlKey: true });
+      expect(list.scrollTop).toBe(0);
+      expect(selectedOptionLabels()).toHaveLength(2);
+
+      type(searchBox(), "japan");
+      expect(list.scrollTop).toBe(0);
+      type(searchBox(), "");
+
+      const optionsAfter = [...list.querySelectorAll<HTMLElement>('[role="option"]')];
+      const indices = optionsAfter
+        .map((item, index) => (item.getAttribute("aria-selected") === "true" ? index : -1))
+        .filter((index) => index >= 0);
+      expect(indices).toHaveLength(2);
+      expect(indices[1]).toBe(indices[0]! + 1);
+      expect(list.scrollTop).toBe(centeredScrollTop(indices[0]!, indices[1]!, optionsAfter.length));
+      expect(list.scrollTop + 50).toBe((indices[0]! + 1) * 20);
+    } finally {
+      restore();
+    }
+  });
+
+  it("scrolls to one selected place when the selected places are apart", () => {
+    mount(<DialogHost />);
+    vi.spyOn(Math, "random").mockReturnValue(0);
+    open();
+    const list = document.querySelector<HTMLDivElement>(".name-places")!;
+    const restore = mockPlaceListGeometry(list);
+    try {
+      clickPlace("Japan");
+      clickPlace("Germany", { ctrlKey: true });
+      expect(list.scrollTop).toBe(0);
+      expect(selectedOptionLabels()).toHaveLength(2);
+
+      type(searchBox(), "france");
+      type(searchBox(), "");
+
+      const optionsAfter = [...list.querySelectorAll<HTMLElement>('[role="option"]')];
+      const indices = optionsAfter
+        .map((item, index) => (item.getAttribute("aria-selected") === "true" ? index : -1))
+        .filter((index) => index >= 0);
+      expect(indices).toHaveLength(2);
+      expect(indices[1]).toBeGreaterThan(indices[0]! + 1);
+      expect(list.scrollTop).toBe(centeredScrollTop(indices[0]!, indices[0]!, optionsAfter.length));
+      const top = indices[0]! * 20;
+      expect(top >= list.scrollTop && top + 20 <= list.scrollTop + 100).toBe(true);
+    } finally {
+      restore();
+    }
+  });
+
+  it("centers the close pair instead of a far selected place", () => {
+    mount(<DialogHost />);
+    vi.spyOn(Math, "random").mockReturnValue(0);
+    open();
+    const list = document.querySelector<HTMLDivElement>(".name-places")!;
+    const restore = mockPlaceListGeometry(list);
+    try {
+      const fullOptions = [...list.querySelectorAll<HTMLElement>('[role="option"]')];
+      const close = fullOptions.findIndex((item) => item.textContent === "North America");
+      const closeLabel = fullOptions[close]!.textContent!;
+      const nextLabel = fullOptions[close + 1]!.textContent!;
+      const farLabel = fullOptions[fullOptions.length - 1]!.textContent!;
+      act(() => placeOption(closeLabel).click());
+      clickPlace(nextLabel, { ctrlKey: true });
+      clickPlace(farLabel, { ctrlKey: true });
+      expect(selectedOptionLabels()).toHaveLength(3);
+
+      type(searchBox(), "japan");
+      expect(list.scrollTop).toBe(0);
+      type(searchBox(), "");
+
+      const optionsAfter = [...list.querySelectorAll<HTMLElement>('[role="option"]')];
+      const indices = optionsAfter
+        .map((item, index) => (item.getAttribute("aria-selected") === "true" ? index : -1))
+        .filter((index) => index >= 0);
+      expect(indices).toHaveLength(3);
+      expect(indices[1]).toBe(indices[0]! + 1);
+      expect(indices[2]).toBeGreaterThan(indices[1]! + 4);
+      expect(list.scrollTop).toBe(centeredScrollTop(indices[0]!, indices[1]!, optionsAfter.length));
+      expect(list.scrollTop + 50).toBe((indices[0]! + 1) * 20);
+      const farTop = indices[2]! * 20;
+      expect(farTop >= list.scrollTop + 100 || farTop + 20 <= list.scrollTop).toBe(true);
+    } finally {
+      restore();
+    }
+  });
+
+  it("centers one selected place when three selected places are spread out", () => {
+    mount(<DialogHost />);
+    vi.spyOn(Math, "random").mockReturnValue(0);
+    open();
+    const list = document.querySelector<HTMLDivElement>(".name-places")!;
+    const restore = mockPlaceListGeometry(list);
+    try {
+      const fullOptions = [...list.querySelectorAll<HTMLElement>('[role="option"]')];
+      const picks = [5, 70, 135].map((index) => fullOptions[index]!.textContent!);
+      clickPlace(picks[0]!);
+      clickPlace(picks[1]!, { ctrlKey: true });
+      clickPlace(picks[2]!, { ctrlKey: true });
+      expect(selectedOptionLabels()).toHaveLength(3);
+
+      type(searchBox(), "japan");
+      expect(list.scrollTop).toBe(0);
+      type(searchBox(), "");
+
+      const optionsAfter = [...list.querySelectorAll<HTMLElement>('[role="option"]')];
+      const indices = optionsAfter
+        .map((item, index) => (item.getAttribute("aria-selected") === "true" ? index : -1))
+        .filter((index) => index >= 0);
+      expect(indices).toEqual([5, 70, 135]);
+      expect(list.scrollTop).toBe(centeredScrollTop(indices[0]!, indices[0]!, optionsAfter.length));
+      const visible = indices.filter((index) => {
+        const top = index * 20;
+        return top >= list.scrollTop && top + 20 <= list.scrollTop + 100;
+      });
+      expect(visible).toEqual([indices[0]]);
+    } finally {
+      restore();
+    }
+  });
+
+  it("clamps the centered scroll near the top and bottom of the list", () => {
+    mount(<DialogHost />);
+    vi.spyOn(Math, "random").mockReturnValue(0);
+    open();
+    const list = document.querySelector<HTMLDivElement>(".name-places")!;
+    const restore = mockPlaceListGeometry(list);
+    try {
+      clickPlace("Elven");
+      expect(list.scrollTop).toBe(0);
+      type(searchBox(), "japan");
+      type(searchBox(), "");
+      expect(list.scrollTop).toBe(0);
+
+      const fullOptions = [...list.querySelectorAll<HTMLElement>('[role="option"]')];
+      const last = fullOptions[fullOptions.length - 1]!;
+      clickPlace(last.textContent!);
+      type(searchBox(), "japan");
+      type(searchBox(), "");
+      expect(list.scrollTop).toBe(fullOptions.length * 20 - 100);
+    } finally {
+      restore();
+    }
+  });
+
+  it("measures the content box when the list has padding and a border", () => {
+    mount(<DialogHost />);
+    vi.spyOn(Math, "random").mockReturnValue(0);
+    open();
+    const list = document.querySelector<HTMLDivElement>(".name-places")!;
+    const originalRect = HTMLElement.prototype.getBoundingClientRect;
+    list.style.paddingTop = "6px";
+    list.style.paddingBottom = "6px";
+    const borderTop = 1;
+    const paddingTop = 6;
+    const paddingBottom = 6;
+    const rowHeight = 20;
+    const contentHeight = 100;
+    const clientHeight = contentHeight + paddingTop + paddingBottom;
+    const listTop = 50;
+    const contentTop = listTop + borderTop + paddingTop;
+    Object.defineProperty(list, "clientTop", { configurable: true, value: borderTop });
+    Object.defineProperty(list, "clientHeight", { configurable: true, value: clientHeight });
+    Object.defineProperty(list, "scrollHeight", {
+      configurable: true,
+      get: () =>
+        paddingTop + list.querySelectorAll('[role="option"]').length * rowHeight + paddingBottom,
+    });
+    list.getBoundingClientRect = () =>
+      ({
+        top: listTop,
+        bottom: listTop + clientHeight + borderTop * 2,
+        height: clientHeight + borderTop * 2,
+        left: 0,
+        right: 0,
+        width: 0,
+        x: 0,
+        y: listTop,
+        toJSON: () => ({}),
+      }) as DOMRect;
+    HTMLElement.prototype.getBoundingClientRect = function (this: HTMLElement) {
+      const items = [...list.querySelectorAll<HTMLElement>('[role="option"]')];
+      const index = items.indexOf(this);
+      if (index < 0) return originalRect.call(this);
+      const top = contentTop + index * rowHeight - list.scrollTop;
+      return {
+        top,
+        bottom: top + rowHeight,
+        height: rowHeight,
+        left: 0,
+        right: 0,
+        width: 0,
+        x: 0,
+        y: top,
+        toJSON: () => ({}),
+      } as DOMRect;
+    };
+    try {
+      type(searchBox(), "japan");
+      act(() => options()[0]!.click());
+      type(searchBox(), "");
+      const fullOptions = [...list.querySelectorAll<HTMLElement>('[role="option"]')];
+      const index = fullOptions.findIndex((item) => item.textContent === "Japan");
+      expect(index).toBeGreaterThanOrEqual(0);
+      expect(list.scrollTop).toBe(
+        centeredScrollTop(index, index, fullOptions.length, rowHeight, contentHeight),
+      );
+    } finally {
+      HTMLElement.prototype.getBoundingClientRect = originalRect;
+      list.style.paddingTop = "";
+      list.style.paddingBottom = "";
+      Reflect.deleteProperty(list, "clientTop");
+      Reflect.deleteProperty(list, "clientHeight");
+      Reflect.deleteProperty(list, "scrollHeight");
+    }
+  });
+
+  it("chooses the best window when option geometry is unavailable", () => {
+    mount(<DialogHost />);
+    vi.spyOn(Math, "random").mockReturnValue(0);
+    open();
+    const list = document.querySelector<HTMLDivElement>(".name-places")!;
+    const originalRect = HTMLElement.prototype.getBoundingClientRect;
+    Object.defineProperty(list, "clientHeight", { configurable: true, value: 100 });
+    Object.defineProperty(list, "scrollHeight", {
+      configurable: true,
+      get: () => list.querySelectorAll('[role="option"]').length * 20,
+    });
+    list.getBoundingClientRect = () =>
+      ({
+        top: 0,
+        bottom: 0,
+        height: 0,
+        left: 0,
+        right: 0,
+        width: 0,
+        x: 0,
+        y: 0,
+        toJSON: () => ({}),
+      }) as DOMRect;
+    HTMLElement.prototype.getBoundingClientRect = function (this: HTMLElement) {
+      if (this === list) return list.getBoundingClientRect();
+      return {
+        top: 0,
+        bottom: 0,
+        height: 0,
+        left: 0,
+        right: 0,
+        width: 0,
+        x: 0,
+        y: 0,
+        toJSON: () => ({}),
+      } as DOMRect;
+    };
+    try {
+      const fullOptions = [...list.querySelectorAll<HTMLElement>('[role="option"]')];
+      const close = fullOptions.findIndex((item) => item.textContent === "North America");
+      const closeLabel = fullOptions[close]!.textContent!;
+      const nextLabel = fullOptions[close + 1]!.textContent!;
+      const farLabel = fullOptions[fullOptions.length - 1]!.textContent!;
+      act(() => placeOption(closeLabel).click());
+      clickPlace(nextLabel, { ctrlKey: true });
+      clickPlace(farLabel, { ctrlKey: true });
+      type(searchBox(), "japan");
+      type(searchBox(), "");
+      const optionsAfter = [...list.querySelectorAll<HTMLElement>('[role="option"]')];
+      const indices = optionsAfter
+        .map((item, index) => (item.getAttribute("aria-selected") === "true" ? index : -1))
+        .filter((index) => index >= 0);
+      expect(indices).toHaveLength(3);
+      expect(indices[1]).toBe(indices[0]! + 1);
+      expect(list.scrollTop).toBe(centeredScrollTop(indices[0]!, indices[1]!, optionsAfter.length));
+    } finally {
+      HTMLElement.prototype.getBoundingClientRect = originalRect;
+      Reflect.deleteProperty(list, "clientHeight");
+      Reflect.deleteProperty(list, "scrollHeight");
+    }
+  });
+
+  it("centers the best consecutive selected group when no geometry exists at all", () => {
+    mount(<DialogHost />);
+    vi.spyOn(Math, "random").mockReturnValue(0);
+    open();
+    const list = document.querySelector<HTMLDivElement>(".name-places")!;
+    const calls: HTMLElement[] = [];
+    const descriptor = Object.getOwnPropertyDescriptor(Element.prototype, "scrollIntoView");
+    Object.defineProperty(Element.prototype, "scrollIntoView", {
+      configurable: true,
+      writable: true,
+      value(this: HTMLElement) {
+        calls.push(this);
+      },
+    });
+    try {
+      const fullOptions = [...list.querySelectorAll<HTMLElement>('[role="option"]')];
+      const farLabel = fullOptions[fullOptions.length - 1]!.textContent!;
+      const close = fullOptions.findIndex((item) => item.textContent === "North America");
+      const closeLabel = fullOptions[close]!.textContent!;
+      const nextLabel = fullOptions[close + 1]!.textContent!;
+      clickPlace(farLabel);
+      clickPlace(nextLabel, { ctrlKey: true });
+      clickPlace(closeLabel, { ctrlKey: true });
+      type(searchBox(), "japan");
+      type(searchBox(), "");
+      expect(calls).toHaveLength(1);
+      expect(calls[0]!.textContent).toBe(closeLabel);
+    } finally {
+      if (descriptor) {
+        Object.defineProperty(Element.prototype, "scrollIntoView", descriptor);
+      } else {
+        Reflect.deleteProperty(Element.prototype, "scrollIntoView");
+      }
+    }
+  });
+
   it("leaves a part blank when none of several selected places has it", async () => {
     vi.spyOn(Math, "random").mockReturnValue(0);
     useSettings.setState({
@@ -537,6 +1067,86 @@ describe("name generator dialog", () => {
     act(() => button("Copy name").click());
     await expect(result).resolves.toMatchObject({ full: "Mary Smith" });
     expect(hasButton("Copy name")).toBe(false);
+  });
+
+  it("shows the fantasy group and finds its styles in the search box", () => {
+    mount(<DialogHost />);
+    vi.spyOn(Math, "random").mockReturnValue(0.5);
+    open();
+    const group = document.querySelector(".name-places-fantasy")!;
+    expect(group.getAttribute("aria-label")).toBe("Fantasy");
+    expect(
+      [...group.querySelectorAll<HTMLButtonElement>("[role='option']")].map(
+        (item) => item.textContent,
+      ),
+    ).toEqual([
+      "Elven",
+      "Dwarven",
+      "Orcish",
+      "Draconic",
+      "Fae",
+      "Halfling",
+      "Gnome",
+      "Goblin",
+      "Tiefling",
+      "Dragonborn",
+      "Celestial",
+      "Merfolk",
+    ]);
+
+    type(searchBox(), "elf");
+    expect(options().map((item) => item.textContent)).toEqual(["Elven"]);
+    type(searchBox(), "fantasy");
+    expect(
+      options()
+        .map((item) => item.textContent)
+        .sort(),
+    ).toEqual([
+      "Celestial",
+      "Draconic",
+      "Dragonborn",
+      "Dwarven",
+      "Elven",
+      "Fae",
+      "Gnome",
+      "Goblin",
+      "Halfling",
+      "Merfolk",
+      "Orcish",
+      "Tiefling",
+    ]);
+  });
+
+  it("selects a fantasy style and keeps multi-select working across styles", () => {
+    mount(<DialogHost />);
+    const rng = vi.spyOn(Math, "random").mockReturnValue(0.42);
+    open();
+    clickPlace("Elven");
+    expect(selectedPlaceLabels()).toEqual(["Elven"]);
+    expect(useSettings.getState().settings.nameGenerator.places).toEqual(["fantasy:elf"]);
+    expect(preview()).toBeTruthy();
+    expect(scriptGroup()).toBeNull();
+    expect(activeToggles()).toEqual(["Any"]);
+
+    const firstFantasy = preview();
+    rng.mockReturnValue(0.17);
+    act(() => button("Regenerate").click());
+    expect(preview()).not.toBe(firstFantasy);
+    expect(preview()).toBeTruthy();
+
+    clickPlace("Dwarven", { ctrlKey: true });
+    expect(selectedPlaceLabels()).toEqual(["Elven", "Dwarven"]);
+    expect(useSettings.getState().settings.nameGenerator.places).toEqual([
+      "fantasy:elf",
+      "fantasy:dwarf",
+    ]);
+    expect(preview()).toBeTruthy();
+
+    type(searchBox(), "fae");
+    act(() => options()[0]!.click());
+    expect(selectedPlaceLabels()).toEqual(["Fae"]);
+    expect(useSettings.getState().settings.nameGenerator.places).toEqual(["fantasy:fae"]);
+    expect(preview()).toBeTruthy();
   });
 
   it("leaves a missing part blank and fills it from the same region on demand", async () => {

@@ -8,7 +8,7 @@ This file is made by scripts/licenses.mjs. Run "npm run licenses" to update it.
 1. Spelling dictionaries: 8
 2. JavaScript packages: 130
 3. Rust crates: 701
-4. Name data: 8
+4. Name data: 10
 
 
 ==============================================================================
@@ -34357,3 +34357,25 @@ Applicable Law
 This licence is governed by the laws of the province of Ontario and applicable laws of Canada. Legal proceedings related to this licence may only be brought in the courts of Ontario or the Federal Court of Canada.
 
 Date modified: 2025-07-10
+
+------------------------------------------------------------------------------
+NamingRealm Open Fantasy Name Corpus all-fantasy-names.csv (downloaded 2026-12-19)
+License: CC BY 4.0
+Source: https://namingrealm.com/data/
+License text: https://creativecommons.org/licenses/by/4.0/
+Credit: Fantasy name corpus by NamingRealm (https://namingrealm.com/data/), licensed CC BY 4.0.
+Changes: Elven, Dwarven, Orcish, Draconic, Halfling, Gnome, Goblin, Tiefling and Dragonborn example names copied into the fantasy section of src/names/names.json. The generator uses them as a small Markov chain to make new names in each style; existing place data is unchanged.
+------------------------------------------------------------------------------
+
+CC-BY-4.0 (full text): the same text as given above for Onomaverse Names Datasets v2026.10.
+
+------------------------------------------------------------------------------
+NameForge Naming Corpus v1
+License: CC BY 4.0
+Source: https://nameforge.name/data
+License text: https://creativecommons.org/licenses/by/4.0/
+Credit: Data: NameForge Naming Corpus v1, https://nameforge.name/data (CC BY 4.0).
+Changes: Fae adjective and noun blocks, Dwarven clan prefix and suffix blocks, Halfling given and family blocks (halfling family parts split for surname compounds), Dragonborn clan adjectives and nouns, Celestial angel roots and suffixes, Merfolk mermaid roots and suffixes, and Gnome given names copied into the fantasy section of src/names/names.json. The generator combines the blocks into new fantasy names.
+------------------------------------------------------------------------------
+
+CC-BY-4.0 (full text): the same text as given above for Onomaverse Names Datasets v2026.10.

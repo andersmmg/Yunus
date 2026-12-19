@@ -2,7 +2,19 @@
  * Picks character names from the most common names by country.
  */
 
+import {
+  FANTASY,
+  FANTASY_BY_PLACE,
+  fantasyData,
+  fantasyHasGiven,
+  fantasyHasSurname,
+  pickFantasyName,
+  pickFantasyPart,
+  type FantasyStyleData,
+} from "./fantasy";
 import raw from "./names.json";
+
+export { namePartTokens } from "./fantasy";
 
 export type NameGender = "any" | "f" | "m";
 
@@ -97,6 +109,7 @@ export interface PickNameOptions {
   avoid?: string;
   avoidGiven?: string;
   avoidSurname?: string;
+  avoidParts?: readonly string[];
 }
 
 export interface NameCountry {
@@ -105,8 +118,13 @@ export interface NameCountry {
   region: string;
 }
 
+export interface NameFantasyStyle {
+  value: string;
+  name: string;
+}
+
 export interface PlaceMatch {
-  kind: "country" | "region";
+  kind: "country" | "region" | "fantasy";
   value: string;
   name: string;
   region?: string;
@@ -119,6 +137,11 @@ export const NAME_COUNTRIES: readonly NameCountry[] = Object.entries(DATA.countr
   .map(([code, country]) => ({ code, name: country.name, region: country.region }))
   .sort((a, b) => a.name.localeCompare(b.name));
 
+export const NAME_FANTASY: readonly NameFantasyStyle[] = FANTASY.map((style) => ({
+  value: style.place,
+  name: style.name,
+}));
+
 const countryData = (country: string): CountryData | undefined =>
   DATA.countries[country.trim().toUpperCase()];
 
@@ -130,8 +153,14 @@ export function isNameRegion(region: string): boolean {
   return DATA.regions.includes(region);
 }
 
+export function isNameFantasy(place: string): boolean {
+  return fantasyData(place) !== undefined;
+}
+
 export function resolvePlace(place: string): string | null {
   const trimmed = place.trim();
+  const fantasy = fantasyData(trimmed);
+  if (fantasy) return fantasy.place;
   const code = trimmed.toUpperCase();
   if (DATA.countries[code]) return code;
   return DATA.regions.find((region) => region === trimmed) ?? null;
@@ -142,12 +171,13 @@ export function isNamePlace(place: string): boolean {
 }
 
 export function countryName(code: string): string {
-  return countryData(code)?.name ?? code.trim().toUpperCase();
+  return fantasyData(code)?.name ?? countryData(code)?.name ?? code.trim().toUpperCase();
 }
 
 export function countriesInPlace(place: string): NameCountry[] {
   const resolved = resolvePlace(place);
   if (!resolved) return [];
+  if (fantasyData(resolved)) return [];
   if (isNameRegion(resolved)) {
     return NAME_COUNTRIES.filter((country) => country.region === resolved);
   }
@@ -155,12 +185,16 @@ export function countriesInPlace(place: string): NameCountry[] {
 }
 
 export function hasSurnames(place: string): boolean {
+  const fantasy = fantasyData(place);
+  if (fantasy) return fantasyHasSurname(fantasy);
   return countriesInPlace(place).some(
     (country) => (countryData(country.code)?.surnames?.length ?? 0) > 0,
   );
 }
 
 export function hasGivenNames(place: string): boolean {
+  const fantasy = fantasyData(place);
+  if (fantasy) return fantasyHasGiven(fantasy);
   return countriesInPlace(place).some(
     (country) => givenEntries(countryData(country.code)!, "any").length > 0,
   );
@@ -198,6 +232,157 @@ function spelled(entry: NameEntry, local: boolean): string {
   return local && entry.local ? entry.local : entry.name;
 }
 
+function fantasySources(places: readonly string[]): string[] {
+  const sources: string[] = [];
+  const seen = new Set<string>();
+  const add = (value: string) => {
+    if (seen.has(value)) return;
+    seen.add(value);
+    sources.push(value);
+  };
+  for (const place of places) {
+    if (FANTASY_BY_PLACE.has(place)) {
+      add(place);
+    } else if (isNameRegion(place)) {
+      for (const country of countriesInPlace(place)) add(country.code);
+    } else {
+      add(place);
+    }
+  }
+  return sources;
+}
+
+function fantasyCandidates(
+  sources: readonly string[],
+  part: NamePart,
+  gender: NameGender,
+): string[] {
+  const candidates: string[] = [];
+  for (const source of sources) {
+    const style = FANTASY_BY_PLACE.get(source);
+    if (style) {
+      if (part === "given" ? fantasyHasGiven(style) : fantasyHasSurname(style)) {
+        candidates.push(source);
+      }
+    } else if (entriesForCountry(source, part, gender).length > 0) {
+      candidates.push(source);
+    }
+  }
+  return candidates;
+}
+
+interface FantasyPartPick extends NamePartPick {
+  parts: string[];
+}
+
+function pickFantasyPartFromSources(
+  candidates: readonly string[],
+  part: NamePart,
+  settings: PartSettings,
+  avoid?: string,
+  used: ReadonlySet<string> = new Set(),
+): FantasyPartPick | null {
+  if (candidates.length === 0) return null;
+  const source =
+    candidates.length === 1
+      ? candidates[0]!
+      : candidates[pickIndex(candidates.length, settings.random)]!;
+  const style = FANTASY_BY_PLACE.get(source);
+  if (style) {
+    const word = pickFantasyPart(style, part, settings, avoid, used);
+    return word ? { name: word.word, country: source, parts: word.parts } : null;
+  }
+  const entries = entriesForCountry(source, part, settings.gender);
+  if (entries.length === 0) return null;
+  const tries = avoid ? 6 : 1;
+  let entry = pickEntry(entries, settings.random);
+  for (let i = 1; i < tries && spelled(entry, settings.local) === avoid; i += 1) {
+    entry = pickEntry(entries, settings.random);
+  }
+  return { name: spelled(entry, settings.local), country: source, parts: [] };
+}
+
+function pickFantasyMultiName(places: readonly string[], options: PickNameOptions): NamePick {
+  const settings: PartSettings = {
+    gender: options.gender ?? "any",
+    local: options.local === true,
+    random: options.random ?? Math.random,
+  };
+  const sources = fantasySources(places);
+  const givenCandidates = fantasyCandidates(sources, "given", settings.gender);
+  const surnameCandidates = fantasyCandidates(sources, "surname", settings.gender);
+  const repeated = (pick: NamePick) =>
+    (!!options.avoid && pick.full === options.avoid) ||
+    (!!options.avoidGiven && pick.given === options.avoidGiven) ||
+    (!!options.avoidSurname && pick.surname === options.avoidSurname);
+  const tries = options.avoid || options.avoidGiven || options.avoidSurname ? 6 : 1;
+  const makePick = (): NamePick => {
+    const used = new Set((options.avoidParts ?? []).map((part) => part.toLowerCase()));
+    const givenPick = pickFantasyPartFromSources(
+      givenCandidates,
+      "given",
+      settings,
+      undefined,
+      used,
+    );
+    for (const part of givenPick?.parts ?? []) used.add(part);
+    const surnamePick = pickFantasyPartFromSources(
+      surnameCandidates,
+      "surname",
+      settings,
+      givenPick?.name,
+      used,
+    );
+    return {
+      ...(givenPick ? { given: givenPick.name, givenCountry: givenPick.country } : {}),
+      ...(surnamePick ? { surname: surnamePick.name, surnameCountry: surnamePick.country } : {}),
+      full: [givenPick?.name, surnamePick?.name].filter(Boolean).join(" "),
+      country: givenPick?.country ?? surnamePick?.country ?? sources[0] ?? places[0]!,
+    };
+  };
+  let pick = makePick();
+  for (let i = 1; i < tries && repeated(pick); i += 1) {
+    pick = makePick();
+  }
+  return pick;
+}
+
+function pickFantasySinglePart(
+  style: FantasyStyleData,
+  options: PickNamePartOptions,
+  settings: PartSettings,
+): NamePartPick | null {
+  const has = options.part === "given" ? fantasyHasGiven(style) : fantasyHasSurname(style);
+  if (!has) return null;
+  const tries = options.avoid ? 6 : 1;
+  const used = new Set((options.avoidParts ?? []).map((part) => part.toLowerCase()));
+  const picked = () => pickFantasyPart(style, options.part, settings, options.avoid, used);
+  let word = picked();
+  for (let i = 1; i < tries && word && word.word === options.avoid; i += 1) {
+    word = picked();
+  }
+  return word ? { name: word.word, country: style.place } : null;
+}
+
+function pickFantasyMultiPart(
+  places: readonly string[],
+  part: NamePart,
+  settings: PartSettings,
+  avoid?: string,
+  avoidParts?: readonly string[],
+): NamePartPick | null {
+  const sources = fantasySources(places);
+  const candidates = fantasyCandidates(sources, part, settings.gender);
+  if (candidates.length === 0) return null;
+  const tries = avoid ? 6 : 1;
+  const used = new Set((avoidParts ?? []).map((item) => item.toLowerCase()));
+  let pick = pickFantasyPartFromSources(candidates, part, settings, avoid, used);
+  for (let i = 1; i < tries && pick && pick.name === avoid; i += 1) {
+    pick = pickFantasyPartFromSources(candidates, part, settings, avoid, used);
+  }
+  return pick;
+}
+
 function pickOnce(
   code: string,
   data: CountryData,
@@ -231,6 +416,7 @@ export interface PickNamePartOptions {
   local?: boolean;
   random?: () => number;
   avoid?: string;
+  avoidParts?: readonly string[];
 }
 
 export interface NamePartPick {
@@ -362,6 +548,12 @@ export function pickNamePart(options: PickNamePartOptions): NamePartPick | null 
     local: options.local === true,
     random: options.random ?? Math.random,
   };
+  if (places.some((place) => FANTASY_BY_PLACE.has(place))) {
+    if (places.length === 1) {
+      return pickFantasySinglePart(FANTASY_BY_PLACE.get(places[0]!)!, options, settings);
+    }
+    return pickFantasyMultiPart(places, options.part, settings, options.avoid, options.avoidParts);
+  }
   if (places.length === 1) return pickSinglePart(places[0]!, options, settings);
   return pickMultiPart(places, options.part, settings, options.avoid);
 }
@@ -429,6 +621,12 @@ function pickMultiName(places: readonly string[], options: PickNameOptions): Nam
 
 export function pickName(options: PickNameOptions): NamePick {
   const places = resolvedPlaces(options);
+  if (places.some((place) => FANTASY_BY_PLACE.has(place))) {
+    if (places.length === 1) {
+      return pickFantasyName(FANTASY_BY_PLACE.get(places[0]!)!, options);
+    }
+    return pickFantasyMultiName(places, options);
+  }
   if (places.length === 1) return pickSingleName(places[0]!, options);
   return pickMultiName(places, options);
 }
@@ -605,6 +803,19 @@ export function searchPlaces(
         kind: "region",
         value: region,
         name: label,
+        score: Math.max(...scores),
+      });
+    }
+  }
+  for (const style of FANTASY) {
+    const scores = ["fantasy", style.name, style.id, ...style.aliases]
+      .map((label) => fuzzyScore(q, label))
+      .filter((score): score is number => score !== null);
+    if (scores.length > 0) {
+      matches.push({
+        kind: "fantasy",
+        value: style.place,
+        name: style.name,
         score: Math.max(...scores),
       });
     }

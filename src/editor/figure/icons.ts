@@ -1,4 +1,4 @@
-/** Small line icons for the figure toolbar. Drawn with `currentColor`, so themes apply. */
+/** Small line icons shared across the app. Drawn with `currentColor`, so themes apply. */
 
 function svg(body: string, viewBox = "0 0 16 16", strokeWidth = 1.4, extra = ""): string {
   return `<svg viewBox="${viewBox}" width="16" height="16" fill="none" stroke="currentColor" stroke-width="${strokeWidth}" stroke-linecap="round"${extra ? ` ${extra}` : ""} aria-hidden="true">${body}</svg>`;
@@ -61,6 +61,12 @@ export const ICONS = {
   popup: svg(
     '<path d="M15 3h6V9M10 14 21 3M18 16v3a2 2 0 01-2 2H5A2 2 0 013 19V8A2 2 0 015 6H8"/>',
     "0 0 24 24",
+  ),
+  lock: svg(
+    '<rect x="3.5" y="7.5" width="9" height="6" rx="1"/><path d="M5.5 7.5V5.5a2.5 2.5 0 0 1 5 0v2M8 10v1.4"/>',
+  ),
+  unlock: svg(
+    '<rect x="3.5" y="7.5" width="9" height="6" rx="1"/><path d="M5.5 7.5V3a2.5 2.5 0 015 0v2M8 10v1.4"/>',
   ),
 } as const;
 

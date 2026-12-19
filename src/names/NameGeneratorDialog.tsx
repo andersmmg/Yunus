@@ -1,7 +1,8 @@
 /** Picks a character name from the most common names for a chosen place. */
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
+import { ICONS } from "../editor/figure/icons";
 import { t } from "../lib/i18n";
 import { showDialog } from "../shell/dialogs";
 import { ToggleGroup } from "../shell/ToggleGroup";
@@ -10,9 +11,11 @@ import { useLocale, writingLanguage } from "../state/language";
 import { useSettings } from "../state/settings";
 import {
   NAME_COUNTRIES,
+  NAME_FANTASY,
   NAME_REGIONS,
   defaultCountry,
   hasLocalSpellings,
+  namePartTokens,
   pickName,
   pickNamePart,
   resolvePlace,
@@ -20,6 +23,7 @@ import {
   type NameGender,
   type NamePick,
 } from "./generator";
+import { mergeLockedPick, originsFor, type NameLocks, type PartOrigins } from "./locks";
 
 interface NameConfig {
   places: string[];
@@ -112,16 +116,103 @@ function effectiveLocal(config: NameConfig): boolean {
   return config.local && hasLocalSpellings(config.places, config.gender);
 }
 
-interface PartOrigins {
-  given?: string;
-  surname?: string;
+interface ScrollEntry {
+  element: HTMLElement;
+  index: number;
+  top: number;
+  bottom: number;
+  height: number;
 }
 
-function originsFor(pick: NamePick): PartOrigins {
-  return {
-    given: pick.given ? (pick.givenCountry ?? pick.country) : undefined,
-    surname: pick.surname ? (pick.surnameCountry ?? pick.country) : undefined,
-  };
+function bestScrollWindow(entries: readonly ScrollEntry[], viewHeight: number): ScrollEntry[] {
+  let bestStart = 0;
+  let bestEnd = 1;
+  for (let left = 0; left < entries.length; left += 1) {
+    let right = left;
+    while (
+      right < entries.length &&
+      (right === left || entries[right]!.bottom - entries[left]!.top <= viewHeight)
+    ) {
+      right += 1;
+    }
+    if (right - left > bestEnd - bestStart) {
+      bestStart = left;
+      bestEnd = right;
+    }
+  }
+  return entries.slice(bestStart, bestEnd);
+}
+
+function scrollToWindow(
+  list: HTMLDivElement,
+  chosen: readonly ScrollEntry[],
+  viewHeight: number,
+): void {
+  const first = chosen[0]!;
+  const last = chosen[chosen.length - 1]!;
+  const maxScroll = Math.max(0, list.scrollHeight - list.clientHeight);
+  const target = (first.top + last.bottom) / 2 - viewHeight / 2;
+  list.scrollTop = Math.max(0, Math.min(maxScroll, target));
+}
+
+function bestConsecutiveRun(selected: readonly { element: HTMLElement; index: number }[]) {
+  let bestStart = 0;
+  let bestLength = 1;
+  let start = 0;
+  for (let i = 1; i < selected.length; i += 1) {
+    if (selected[i]!.index !== selected[i - 1]!.index + 1) start = i;
+    const length = i - start + 1;
+    if (length > bestLength) {
+      bestStart = start;
+      bestLength = length;
+    }
+  }
+  return selected.slice(bestStart, bestStart + bestLength);
+}
+
+function scrollSelectedPlacesIntoView(list: HTMLDivElement | null): void {
+  if (!list) return;
+  const options = [...list.querySelectorAll<HTMLElement>('[role="option"]')];
+  const selected = options
+    .map((element, index) => ({ element, index }))
+    .filter(({ element }) => element.getAttribute("aria-selected") === "true");
+  if (selected.length === 0) return;
+  const listRect = list.getBoundingClientRect();
+  const style = getComputedStyle(list);
+  const paddingTop = Number.parseFloat(style.paddingTop) || 0;
+  const paddingBottom = Number.parseFloat(style.paddingBottom) || 0;
+  const contentHeight = Math.max(0, list.clientHeight - paddingTop - paddingBottom);
+  const contentTop = listRect.top + list.clientTop + paddingTop;
+  const entries = selected.map(({ element, index }) => {
+    const rect = element.getBoundingClientRect();
+    return {
+      element,
+      index,
+      top: rect.top - contentTop + list.scrollTop,
+      bottom: rect.bottom - contentTop + list.scrollTop,
+      height: rect.height,
+    };
+  });
+  if (listRect.height > 0 && contentHeight > 0 && entries.every((entry) => entry.height > 0)) {
+    scrollToWindow(list, bestScrollWindow(entries, contentHeight), contentHeight);
+    return;
+  }
+  const contentScrollHeight = Math.max(0, list.scrollHeight - paddingTop - paddingBottom);
+  const rowHeight = options.length > 0 ? contentScrollHeight / options.length : 0;
+  if (contentHeight > 0 && rowHeight > 0) {
+    const estimated = selected.map(({ element, index }) => ({
+      element,
+      index,
+      top: index * rowHeight,
+      bottom: (index + 1) * rowHeight,
+      height: rowHeight,
+    }));
+    scrollToWindow(list, bestScrollWindow(estimated, contentHeight), contentHeight);
+    return;
+  }
+  const run = bestConsecutiveRun(selected);
+  const middle = run[Math.floor((run.length - 1) / 2)]!;
+  middle.element.scrollIntoView?.({ block: "center" });
 }
 
 function NameGeneratorBody({
@@ -139,11 +230,22 @@ function NameGeneratorBody({
     pickName({ ...initial, local: effectiveLocal(initial) }),
   );
   const [origins, setOrigins] = useState<PartOrigins>(() => originsFor(pick));
+  const [locked, setLocked] = useState<NameLocks>({ given: false, surname: false });
   const [anchor, setAnchor] = useState<string | null>(initial.places[0] ?? null);
+  const listRef = useRef<HTMLDivElement>(null);
+  const wasSearching = useRef(false);
 
   const localAvailable = hasLocalSpellings(config.places, config.gender);
   const local = config.local && localAvailable;
   const needle = query.trim();
+
+  useEffect(() => {
+    const searching = needle.length > 0;
+    if (wasSearching.current && !searching) {
+      scrollSelectedPlacesIntoView(listRef.current);
+    }
+    wasSearching.current = searching;
+  }, [needle]);
   const results = needle ? searchPlaces(needle, regionLabel) : [];
   const groups = NAME_REGIONS.map((region) => ({
     region,
@@ -151,7 +253,32 @@ function NameGeneratorBody({
   })).filter((group) => group.countries.length > 0);
   const visibleOrder = needle
     ? results.map((result) => result.value)
-    : groups.flatMap((group) => [group.region, ...group.countries.map((country) => country.code)]);
+    : [
+        ...NAME_FANTASY.map((style) => style.value),
+        ...groups.flatMap((group) => [
+          group.region,
+          ...group.countries.map((country) => country.code),
+        ]),
+      ];
+
+  const avoidLockedParts = (): string[] => {
+    const parts: string[] = [];
+    if (locked.given && pick.given && origins.given) {
+      parts.push(...namePartTokens(origins.given, pick.given));
+    }
+    if (locked.surname && pick.surname && origins.surname) {
+      parts.push(...namePartTokens(origins.surname, pick.surname));
+    }
+    return parts;
+  };
+
+  const mergedPick = (candidate: NamePick) => mergeLockedPick(pick, origins, candidate, locked);
+
+  const showCandidate = (candidate: NamePick) => {
+    const merged = mergedPick(candidate);
+    setPick(merged.pick);
+    setOrigins(merged.origins);
+  };
 
   const change = (patch: Partial<NameConfig>) => {
     const raw = { ...config, ...patch };
@@ -161,10 +288,17 @@ function NameGeneratorBody({
       places,
       local: raw.local && hasLocalSpellings(places, raw.gender),
     };
-    const nextPick = pickName({ ...next, avoid: pick.full });
+    const avoidParts = avoidLockedParts();
+    const nextPick =
+      locked.given && locked.surname
+        ? pick
+        : pickName({
+            ...next,
+            avoid: pick.full,
+            ...(avoidParts.length > 0 ? { avoidParts } : {}),
+          });
     setConfig(next);
-    setPick(nextPick);
-    setOrigins(originsFor(nextPick));
+    showCandidate(nextPick);
     void useSettings.getState().update({ nameGenerator: next });
   };
 
@@ -200,17 +334,32 @@ function NameGeneratorBody({
   };
 
   const regenerate = () => {
-    const nextPick = pickName({
-      places: config.places,
-      gender: config.gender,
-      local,
-      avoid: pick.full,
-    });
-    setPick(nextPick);
-    setOrigins(originsFor(nextPick));
+    if (locked.given && locked.surname) return;
+    const avoidParts = avoidLockedParts();
+    const generate = (avoid: string) =>
+      pickName({
+        places: config.places,
+        gender: config.gender,
+        local,
+        avoid,
+        ...(avoidParts.length > 0 ? { avoidParts } : {}),
+      });
+    let candidate = generate(pick.full);
+    for (let i = 0; i < 5; i += 1) {
+      const merged = mergedPick(candidate);
+      const unchanged =
+        (!locked.given && merged.pick.given === pick.given) ||
+        (!locked.surname && merged.pick.surname === pick.surname);
+      if (!unchanged) break;
+      candidate = generate(candidate.full);
+    }
+    showCandidate(candidate);
   };
 
   const anotherFirst = () => {
+    if (locked.given) return;
+    const keptParts =
+      pick.surname && origins.surname ? namePartTokens(origins.surname, pick.surname) : [];
     const next = pickNamePart({
       places: config.places,
       part: "given",
@@ -218,22 +367,27 @@ function NameGeneratorBody({
       gender: config.gender,
       local,
       avoid: pick.given,
+      ...(keptParts.length > 0 ? { avoidParts: keptParts } : {}),
     });
     if (!next) {
       toast(t("No first names for this place."));
       return;
     }
-    setOrigins((current) => ({ ...current, given: next.country }));
-    setPick((current) => ({
-      ...current,
+    const candidate: NamePick = {
+      ...pick,
       given: next.name,
-      full: [next.name, current.surname].filter(Boolean).join(" "),
+      full: [next.name, pick.surname].filter(Boolean).join(" "),
       country: next.country,
-      ...(current.givenCountry ? { givenCountry: next.country } : {}),
-    }));
+      ...(pick.givenCountry ? { givenCountry: next.country } : {}),
+    };
+    const merged = mergeLockedPick(pick, origins, candidate, { given: false, surname: true });
+    setPick(merged.pick);
+    setOrigins(merged.origins);
   };
 
   const anotherLast = () => {
+    if (locked.surname) return;
+    const keptParts = pick.given && origins.given ? namePartTokens(origins.given, pick.given) : [];
     const next = pickNamePart({
       places: config.places,
       part: "surname",
@@ -241,19 +395,54 @@ function NameGeneratorBody({
       gender: config.gender,
       local,
       avoid: pick.surname,
+      ...(keptParts.length > 0 ? { avoidParts: keptParts } : {}),
     });
     if (!next) {
       toast(t("No last names for this place."));
       return;
     }
-    setOrigins((current) => ({ ...current, surname: next.country }));
-    setPick((current) => ({
-      ...current,
+    const candidate: NamePick = {
+      ...pick,
       surname: next.name,
-      full: [current.given, next.name].filter(Boolean).join(" "),
+      full: [pick.given, next.name].filter(Boolean).join(" "),
       country: next.country,
-      ...(current.surnameCountry ? { surnameCountry: next.country } : {}),
-    }));
+      ...(pick.surnameCountry ? { surnameCountry: next.country } : {}),
+    };
+    const merged = mergeLockedPick(pick, origins, candidate, { given: true, surname: false });
+    setPick(merged.pick);
+    setOrigins(merged.origins);
+  };
+
+  const toggleLock = (part: "given" | "surname") => {
+    setLocked((current) => ({ ...current, [part]: !current[part] }));
+  };
+
+  const lockButton = (part: "given" | "surname", kind: "first" | "last") => {
+    const isLocked = locked[part];
+    const label = isLocked
+      ? kind === "first"
+        ? t("Unlock first name")
+        : t("Unlock last name")
+      : kind === "first"
+        ? t("Lock first name")
+        : t("Lock last name");
+    return (
+      <button
+        type="button"
+        className={`name-preview-lock name-preview-lock-${part}${isLocked ? " is-locked" : ""}`}
+        data-lock={part}
+        aria-label={label}
+        aria-pressed={isLocked}
+        title={label}
+        onClick={() => toggleLock(part)}
+      >
+        <span
+          className="name-preview-lock-icon"
+          aria-hidden="true"
+          dangerouslySetInnerHTML={{ __html: isLocked ? ICONS.lock : ICONS.unlock }}
+        />
+      </button>
+    );
   };
 
   return (
@@ -275,6 +464,7 @@ function NameGeneratorBody({
               />
             </div>
             <div
+              ref={listRef}
               className={`name-places${needle ? " is-searching" : ""}`}
               role="listbox"
               aria-label={t("Place")}
@@ -302,7 +492,7 @@ function NameGeneratorBody({
                     }
                     return (
                       <button
-                        key={`country:${result.value}`}
+                        key={`${result.kind}:${result.value}`}
                         type="button"
                         role="option"
                         aria-selected={selected}
@@ -315,42 +505,64 @@ function NameGeneratorBody({
                   })
                 )
               ) : (
-                groups.map((group) => {
-                  const regionSelected = config.places.includes(group.region);
-                  return (
-                    <div
-                      key={group.region}
-                      className="name-places-region"
-                      role="group"
-                      aria-label={regionLabel(group.region)}
-                    >
-                      <button
-                        type="button"
-                        role="option"
-                        aria-selected={regionSelected}
-                        className={`name-places-region-title${regionSelected ? " is-selected" : ""}`}
-                        onClick={(event) => selectPlace(group.region, event)}
-                      >
-                        {regionLabel(group.region)}
-                      </button>
-                      {group.countries.map((country) => {
-                        const selected = config.places.includes(country.code);
-                        return (
-                          <button
-                            key={country.code}
-                            type="button"
-                            role="option"
-                            aria-selected={selected}
-                            className={`name-places-item${selected ? " is-selected" : ""}`}
-                            onClick={(event) => selectPlace(country.code, event)}
-                          >
-                            {country.name}
-                          </button>
-                        );
-                      })}
+                <>
+                  <div className="name-places-fantasy" role="group" aria-label={t("Fantasy")}>
+                    <div className="name-places-fantasy-title" aria-hidden="true">
+                      {t("Fantasy")}
                     </div>
-                  );
-                })
+                    {NAME_FANTASY.map((style) => {
+                      const selected = config.places.includes(style.value);
+                      return (
+                        <button
+                          key={style.value}
+                          type="button"
+                          role="option"
+                          aria-selected={selected}
+                          className={`name-places-item${selected ? " is-selected" : ""}`}
+                          onClick={(event) => selectPlace(style.value, event)}
+                        >
+                          {style.name}
+                        </button>
+                      );
+                    })}
+                  </div>
+                  {groups.map((group) => {
+                    const regionSelected = config.places.includes(group.region);
+                    return (
+                      <div
+                        key={group.region}
+                        className="name-places-region"
+                        role="group"
+                        aria-label={regionLabel(group.region)}
+                      >
+                        <button
+                          type="button"
+                          role="option"
+                          aria-selected={regionSelected}
+                          className={`name-places-region-title${regionSelected ? " is-selected" : ""}`}
+                          onClick={(event) => selectPlace(group.region, event)}
+                        >
+                          {regionLabel(group.region)}
+                        </button>
+                        {group.countries.map((country) => {
+                          const selected = config.places.includes(country.code);
+                          return (
+                            <button
+                              key={country.code}
+                              type="button"
+                              role="option"
+                              aria-selected={selected}
+                              className={`name-places-item${selected ? " is-selected" : ""}`}
+                              onClick={(event) => selectPlace(country.code, event)}
+                            >
+                              {country.name}
+                            </button>
+                          );
+                        })}
+                      </div>
+                    );
+                  })}
+                </>
               )}
             </div>
           </div>
@@ -364,9 +576,11 @@ function NameGeneratorBody({
                 readOnly
                 value={pick.given ?? ""}
               />
+              {lockButton("given", "first")}
               <button
                 type="button"
                 className="btn name-preview-button name-preview-given-button"
+                disabled={locked.given}
                 onClick={anotherFirst}
               >
                 {t("New first name")}
@@ -379,9 +593,11 @@ function NameGeneratorBody({
                 readOnly
                 value={pick.surname ?? ""}
               />
+              {lockButton("surname", "last")}
               <button
                 type="button"
                 className="btn name-preview-button name-preview-surname-button"
+                disabled={locked.surname}
                 onClick={anotherLast}
               >
                 {t("New last name")}
@@ -408,7 +624,12 @@ function NameGeneratorBody({
               </div>
             )}
             <div className="dialog-actions name-generator-actions">
-              <button type="button" className="btn" onClick={regenerate}>
+              <button
+                type="button"
+                className="btn"
+                disabled={locked.given && locked.surname}
+                onClick={regenerate}
+              >
                 {t("Regenerate")}
               </button>
               <button type="button" className="btn btn-primary" onClick={() => close(pick)}>

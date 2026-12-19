@@ -1,6 +1,6 @@
 # Name generator data
 
-`src/names/names.json` holds the places and names used by the name generator. The shape is:
+`src/names/names.json` holds the places, fantasy styles and names used by the name generator. The shape is:
 
 ```json
 {
@@ -19,7 +19,33 @@
         "surnames": { "0": "Local spelling" }
       }
     }
-  }
+  },
+  "fantasy": [
+    {
+      "id": "elf",
+      "name": "Elven",
+      "aliases": ["elf", "elvish"],
+      "given": { "F": ["..."], "M": ["..."] },
+      "syllables": { "starts": ["Ael", "..."], "middles": ["a", "..."], "ends": ["riel", "..."] },
+      "rules": {
+        "require": ["l|r|ae|iel|wen|th|sil"],
+        "ban": ["gk|kr|rz|zg|gr|kg"]
+      }
+    },
+    {
+      "id": "dwarf",
+      "name": "Dwarven",
+      "aliases": ["dwarf", "dwarvish"],
+      "given": { "F": ["..."], "M": ["..."] },
+      "surnameCompound": { "prefixes": ["..."], "suffixes": ["..."] },
+      "syllables": { "starts": ["Bar", "..."], "middles": ["a", "..."], "ends": ["in", "..."] },
+      "rules": {
+        "require": ["[bdgkpt]|gr|dr|br|thr|dur|gar|dain|thrum"],
+        "ban": ["(?:iel|wen|riel|thas)$"],
+        "maxLength": 12
+      }
+    }
+  ]
 }
 ```
 
@@ -30,6 +56,17 @@ maps a list index (as a string) to that entry's local-script spelling; `F` and `
 given-name lists and `surnames` refers to the surname list. `generator.ts` rebuilds the entry
 objects when it loads the file, so local spellings work unchanged. Existing entries were not
 changed, dropped or reordered.
+
+`fantasy` is a separate section for the fantasy styles in the picker. A style with `given` names
+uses them as the sample list for a small Markov chain. A style with `compound` makes both first
+and last names by joining a prefix from `prefixes` and a suffix from `suffixes`. A style with
+`surnameCompound` uses those parts for last names only. A style with `syllables` lists `starts`,
+`middles` and `ends` for a syllable-built name. A style with `rules` sets style fit checks:
+`require` holds regex patterns and at least one must match; `ban` holds regex patterns and none
+may match; optional `maxLength` tightens the 14-letter limit. Both methods are used for every
+style; see the fantasy section below for the mix. Compound and syllable parts are never
+repeated within one name or across the first and last name. Fantasy place values are stored in
+the same `places` setting with the prefix `fantasy:` (for example `fantasy:elf`).
 
 ## Sources and merge rules
 
@@ -106,6 +143,78 @@ were kept in place; new entries were appended in source frequency or rank order.
 
 The full license texts for CC BY 4.0, CC0 1.0 and the Statistics Canada Open Licence are in
 [THIRD_PARTY_LICENSES.txt](../../THIRD_PARTY_LICENSES.txt), written by `scripts/licenses.mjs`.
+
+## Fantasy styles (prototype)
+
+| Style      | Place value          | Data and methods                                                                                                                     |
+| ---------- | -------------------- | ------------------------------------------------------------------------------------------------------------------------------------ |
+| Elven      | `fantasy:elf`        | NamingRealm `elf` names (63 F, 88 M): Markov chain or syllable parts for first and last names                                        |
+| Dwarven    | `fantasy:dwarf`      | NamingRealm `dwarf` names (33 F, 42 M): Markov chain or syllable parts for first names; NameForge clan joins or syllable surnames    |
+| Orcish     | `fantasy:orc`        | NamingRealm `orc` names (44 F, 63 M): Markov chain or syllable parts for first and last names                                        |
+| Draconic   | `fantasy:dragon`     | NamingRealm `dragon` names (72 any): Markov chain or syllable parts for first and last names                                         |
+| Fae        | `fantasy:fae`        | NameForge `fairy` adjective and noun joins (16 x 12) or syllable parts for first and last names                                      |
+| Halfling   | `fantasy:halfling`   | NamingRealm `halfling` names (62 F, 48 M), NameForge `halfling` given names (12 extra), family joins (12 x 11) or syllable parts     |
+| Gnome      | `fantasy:gnome`      | NamingRealm `gnome` names (25 F, 35 M), NameForge `gnome` given names (9 extra): Markov chain or syllable parts for first and last   |
+| Goblin     | `fantasy:goblin`     | NamingRealm `goblin` names (37 any): Markov chain or syllable parts for first and last names                                         |
+| Tiefling   | `fantasy:tiefling`   | NamingRealm `tiefling` names (66 F, 76 M): Markov chain or syllable parts for first and last names                                   |
+| Dragonborn | `fantasy:dragonborn` | NamingRealm `dragonborn` names (51 any): Markov chain or syllable parts for first names; NameForge `clan` joins or syllable surnames |
+| Celestial  | `fantasy:celestial`  | NameForge `angel` root and suffix joins (16 x 10) or syllable parts for first and last names                                         |
+| Merfolk    | `fantasy:merfolk`    | NameForge `mermaid` root and suffix joins (16 x 10) or syllable parts for first and last names                                       |
+
+Sources, both CC BY 4.0:
+
+- [NamingRealm Open Fantasy Name Corpus](https://namingrealm.com/data/), `all-fantasy-names.csv`
+  (downloaded 2026-12-19; 1,845 names across 18 traditions). Traditions used: `elf`, `dwarf`,
+  `orc`, `dragon`, `halfling`, `gnome`, `goblin`, `tiefling` and `dragonborn`. Credit: Fantasy
+  name corpus by NamingRealm (https://namingrealm.com/data/), licensed CC BY 4.0.
+- [NameForge Naming Corpus](https://nameforge.name/data) v1, generator blocks for `fairy`
+  (adjectives, nouns), `dwarf` (clan prefixes, suffixes), `halfling` (given names, family names),
+  `gnome` (given names), `clan` (adjectives, nouns), `angel` (roots, suffixes) and `mermaid`
+  (roots, suffixes). Credit: Data: NameForge Naming Corpus v1, https://nameforge.name/data
+  (CC BY 4.0).
+
+The Halfling family prefixes and suffixes split the 12 `halfling` family names into their two
+parts. The Celestial and Merfolk styles join the `angel` and `mermaid` roots and suffixes. No new
+source was added for the other styles; their syllable part lists are hand-written for this
+prototype. Infernal was skipped because Tiefling already covers that sound and the NameForge
+demon blocks repeat the Tiefling blocks. Giant was skipped because the open sources already used
+have no giant tradition or block.
+
+How the generator works:
+
+- **Markov chain:** each sample list builds a character chain of order 3. A new name is made
+  step by step from the start marker, then accepted only when it is 4-14 letters, has no three
+  vowels in a row, has no four consonants in a row, has no doubled vowel, is not one of the sample
+  names, and passes the style fit rules. This gives new names that keep the sound of the source
+  style.
+- **Compound parts:** Fae first and last names join one `fairy` adjective and one noun, such as
+  `Thistlewing`. Dwarven surnames join one clan prefix and one suffix, such as `Ironforge`.
+  Halfling surnames join family parts, such as `Underhill`. Dragonborn surnames join `clan`
+  adjectives and nouns. Celestial and Merfolk join `angel` and `mermaid` roots and suffixes. Each
+  join must pass the style fit rules; the shape checks stay on Markov and syllable words so
+  existing compounds such as `Deephelm` keep working.
+- **Syllable assembly:** each style has `starts`, `middles` and `ends` in `syllables`. The
+  generator joins a start, an optional middle (40% chance) and an end. A word is accepted only
+  when it is 4-14 letters, has no three vowels in a row, has no four consonants in a row, has no
+  doubled vowel, is not in the style's source names, and passes the style fit rules. Source names
+  include the given examples and, for compound styles, the compound parts and their joins.
+- **Style fit rules:** each style has a `rules` object in `names.json`. `require` lists regex
+  patterns and at least one must match the word. `ban` lists regex patterns and none may match the
+  word. Optional `maxLength` sets a lower length limit for that style. Elven and Fae require soft
+  sounds and ban harsh clusters. Dwarven requires hard stops and bans soft Elven endings. Orcish
+  and Draconic require hard or sharp sounds and ban soft Elven endings. The new styles use the
+  same data: Halfling warm soft sounds, Gnome quick jaunty sounds, Goblin short sharp stops,
+  Tiefling infernal consonants, Dragonborn Draconic roots, Celestial `-el` and `-ion` endings, and
+  Merfolk watery sounds.
+- **Method mix:** each part rolls once. Below 0.55 it uses the primary method (Markov chain,
+  compound joins, or compound surnames); from 0.55 it uses syllable assembly. If syllable assembly
+  finds no valid word, it falls back to the primary method.
+- **Gender:** styles with F and M lists use the selected gender; styles with only `any` names
+  (Draconic, Fae, Goblin, Dragonborn, Celestial and Merfolk) use the same list for every gender
+  choice. Extra neutral names from NameForge join the `any` list for Halfling and Gnome. The
+  gender fallback matches the real-place rules.
+- **Existing place data:** the `regions`, `pool` and `countries` values are unchanged. Picks
+  with no fantasy style selected use the same code path as before.
 
 ## Result
 
