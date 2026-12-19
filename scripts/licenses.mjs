@@ -15,6 +15,8 @@
  * - Rust: `cargo metadata` for every platform, so macOS and Linux crates are covered too,
  *   following normal dependencies from `yunus`. Build scripts' dependencies and
  *   procedural macros are left out, since none of their code ships.
+ * - Name data: the open datasets merged into src/names/names.json, with their credits,
+ *   licenses and full license texts where available.
  *
  * License, copying and notice files are copied from each package's folder. A package with
  * none gets the standard text of its license from scripts/license-texts/. A text that is
@@ -123,6 +125,102 @@ const FONT_COPYRIGHTS = {
   "@fontsource/source-serif-4":
     "Copyright 2014 - 2023 Adobe (http://www.adobe.com/), with Reserved Font Name ‘Source’. (https://github.com/adobe-fonts/source-serif)",
 };
+
+/** Open datasets merged into src/names/names.json, with their credits and licenses. */
+export const NAME_DATA = [
+  {
+    name: "popular-names-by-country-dataset",
+    version: "v1.2",
+    license: "CC0-1.0",
+    licenseUrl: "https://creativecommons.org/publicdomain/zero/1.0/",
+    source: "https://github.com/sigpwned/popular-names-by-country-dataset",
+    credit:
+      "Names data from sigpwned/popular-names-by-country-dataset v1.2 (CC0 1.0, public domain), built from Wikipedia's lists of most common names by country.",
+    changes: "Base dataset. Existing names were kept in place and not reordered.",
+    licenseText: "CC0-1.0",
+  },
+  {
+    name: "Onomaverse Names Datasets",
+    version: "v2026.10",
+    license: "CC BY 4.0",
+    licenseUrl: "https://creativecommons.org/licenses/by/4.0/",
+    source: "https://onomaverse.com/datasets",
+    credit: "Names data from Onomaverse (https://onomaverse.com/datasets), licensed CC BY 4.0.",
+    citation:
+      "The Onomaverse Team. Onomaverse Names Datasets (v2026.10). https://onomaverse.com/datasets. Licensed CC BY 4.0.",
+    changes:
+      "Added selected Latin-script given names and surnames from given-name-frequency.csv and surname-frequency.csv to low-coverage places; existing names were kept and new names appended.",
+    licenseText: "CC-BY-4.0",
+  },
+  {
+    name: "guaguas",
+    version: "0.3.0 (1920-2021 data)",
+    license: "CC0-1.0",
+    licenseUrl: "https://creativecommons.org/publicdomain/zero/1.0/",
+    source: "https://github.com/rivaquiroga/guaguas",
+    credit:
+      "Names data from guaguas by Riva Quiroga (https://github.com/rivaquiroga/guaguas), from Chilean Civil Registry records, licensed CC0 1.0.",
+    changes: "Top first names by sex appended to Chile's lists in src/names/names.json.",
+    licenseText: "CC0-1.0",
+  },
+  {
+    name: "Personu vārdi (PMLP)",
+    version: "2026-07-01 snapshot",
+    license: "CC0-1.0",
+    licenseUrl: "https://creativecommons.org/publicdomain/zero/1.0/",
+    source: "https://data.gov.lv/dati/eng/dataset/personu-vardi",
+    credit:
+      "First names from the Office of Citizenship and Migration Affairs of Latvia (PMLP), Personu vārdi (2026-07-01 snapshot), CC0 1.0.",
+    changes:
+      "Top single-word first names by sex appended to Latvia's lists in src/names/names.json.",
+    licenseText: "CC0-1.0",
+  },
+  {
+    name: "Prénoms les plus donnés au Luxembourg",
+    version: "RNRPP 2020",
+    license: "CC0-1.0",
+    licenseUrl: "https://creativecommons.org/publicdomain/zero/1.0/",
+    source: "https://data.public.lu/en/datasets/prenoms-les-plus-donnes-au-luxembourg/",
+    credit:
+      "First names from data.public.lu, Prénoms les plus donnés au Luxembourg (RNRPP 2020), CC0 1.0.",
+    changes: "Top first names by sex appended to Luxembourg's lists in src/names/names.json.",
+    licenseText: "CC0-1.0",
+  },
+  {
+    name: "U.S. Social Security Administration — Baby Names",
+    version: "1880-2025 national data (2024 extract also used)",
+    license: "Public domain (U.S. Government work, 17 U.S.C. §105)",
+    licenseUrl: "https://www.ssa.gov/oact/babynames/limits.html",
+    source: "https://www.ssa.gov/oact/babynames/names.zip",
+    credit:
+      "Baby names from the U.S. Social Security Administration (national data, 1880-2025), public domain as a U.S. Government work. National totals were retrieved via the nkrishnaswami/us-ssa-baby-names-national mirror (names_ranks_counts.csv, CC0 1.0 compilation); the earlier 2024 male names were retrieved via the aruljohn/popular-baby-names mirror (2024/boy_names_2024.csv).",
+    changes:
+      "Top male names appended to the United States list in the 2024 pass (Mateo, Levi); national female and male given-name totals summed over all years 1880-2025 were then ranked by total count and appended in frequency order to raise each United States given list to 1,000 entries.",
+  },
+  {
+    name: "U.S. Census Bureau — 2010 Surnames",
+    version: "2010 Census surnames (Names_2010Census.csv)",
+    license: "Public domain (U.S. Government work, 17 U.S.C. §105)",
+    licenseUrl: "https://www.census.gov/about/policies/copyright.html",
+    source: "https://www2.census.gov/topics/genealogy/2010surnames/names.zip",
+    credit:
+      "Surnames from the U.S. Census Bureau, 2010 Census surnames file, public domain as a U.S. Government work.",
+    changes:
+      "Surnames appended in Census rank order to raise the United States surname list to 1,000 entries; the same Census list was used as a clearly shared North American fallback to raise Canada's surname list to 500 entries.",
+  },
+  {
+    name: "Statistics Canada — Table 17-10-0147-01",
+    version: "First names at birth by sex at birth, selected indicators (1991-2025)",
+    license: "Statistics Canada Open Licence (attribution required; commercial use allowed)",
+    licenseUrl: "https://www.statcan.gc.ca/en/reference/licence",
+    source: "https://www150.statcan.gc.ca/t1/tbl1/en/tv.action?pid=1710014701",
+    credit:
+      "Adapted from Statistics Canada, Table 17-10-0147-01: First names at birth by sex at birth, selected indicators, 1991 to 2025. This does not constitute an endorsement by Statistics Canada of this product.",
+    changes:
+      "National Canada rows (GEO=Canada) for Frequency by sex at birth were summed over 1991-2025; rows with blank or '..' values were skipped. Uppercase source names were title-cased and top names appended in frequency order to raise Canada's female and male given lists to 1,000 entries each.",
+    licenseText: "StatCan-Open-Licence",
+  },
+];
 
 function repositoryUrl(repository) {
   const url = typeof repository === "string" ? repository : repository?.url;
@@ -288,7 +386,7 @@ export function dictionaryLicense(info) {
 
 // ---- The notices -----------------------------------------------------------------------
 
-export function renderNotices({ dictionaries, npm, cargo }) {
+export function renderNotices({ dictionaries, npm, cargo, nameData = NAME_DATA }) {
   const given = new Map();
   const out = [];
   const section = (title, intro) =>
@@ -320,6 +418,7 @@ export function renderNotices({ dictionaries, npm, cargo }) {
     `1. Spelling dictionaries: ${dictionaries.length}`,
     `2. JavaScript packages: ${npm.length}`,
     `3. Rust crates: ${cargo.length}`,
+    `4. Name data: ${nameData.length}`,
   );
 
   section(
@@ -349,6 +448,39 @@ export function renderNotices({ dictionaries, npm, cargo }) {
     "The program itself is built from these crates, for Windows, macOS and Linux.",
   );
   for (const pkg of cargo) entry(pkg, textsFor(pkg));
+
+  section(
+    "4. Name data",
+    "The name generator ships these open datasets inside src/names/names.json. Existing names\n" +
+      "were kept in place; new names were appended. src/names/README.md gives the full data-source\n" +
+      "note, including datasets that were checked and not used.",
+  );
+  for (const dataset of nameData) {
+    out.push(
+      "",
+      RULE,
+      `${dataset.name} ${dataset.version}`,
+      `License: ${dataset.license}`,
+      `Source: ${dataset.source}`,
+      `License text: ${dataset.licenseUrl}`,
+      `Credit: ${dataset.credit}`,
+      ...(dataset.citation ? [`Citation: ${dataset.citation}`] : []),
+      `Changes: ${dataset.changes}`,
+      RULE,
+    );
+    if (!dataset.licenseText) continue;
+    const file = {
+      name: `${dataset.licenseText} (full text)`,
+      text: standardText(dataset.licenseText, ""),
+    };
+    const first = given.get(file.text);
+    if (first) {
+      out.push("", `${file.name}: the same text as given above for ${first}.`);
+    } else {
+      given.set(file.text, `${dataset.name} ${dataset.version}`);
+      out.push("", `${file.name}:`, "", file.text);
+    }
+  }
 
   return `${out.join("\n")}\n`;
 }

@@ -10,6 +10,7 @@ import { useAiEnabled } from "../ai/enabled";
 import { PageAutocomplete } from "../extras/common/PageAutocomplete";
 import { t } from "../lib/i18n";
 import { errorMessage } from "../lib/rpc";
+import { openNameGenerator } from "../names";
 import { confirm } from "../shell/dialogs";
 import { toast } from "../shell/toasts";
 import { useLocale } from "../state/language";
@@ -55,7 +56,7 @@ function TextQuestion({
   onChange: (values: string[]) => void;
 }) {
   const current = answers[question.id]?.[0] ?? "";
-  return (
+  const input = (
     <input
       className="input"
       aria-label={questionText(question.prompt)}
@@ -63,6 +64,23 @@ function TextQuestion({
       value={current}
       onChange={(e) => onChange(e.target.value ? [e.target.value] : [])}
     />
+  );
+  if (question.id !== "name") return input;
+  return (
+    <div className="questionnaire-name-row">
+      {input}
+      <button
+        type="button"
+        className="btn"
+        onClick={() => {
+          void openNameGenerator().then((pick) => {
+            if (pick) onChange([pick.full]);
+          });
+        }}
+      >
+        {t("Suggest a name")}
+      </button>
+    </div>
   );
 }
 

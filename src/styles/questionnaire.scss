@@ -75,6 +75,23 @@
   margin: 0;
 }
 
+.questionnaire-name-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: stretch;
+  gap: 0.5rem;
+
+  & .input {
+    flex: 1;
+    min-width: 12rem;
+    width: auto;
+  }
+
+  & .btn {
+    flex: none;
+  }
+}
+
 .questionnaire-textarea {
   width: 100%;
   min-height: 8rem;

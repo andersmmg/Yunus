@@ -8,6 +8,7 @@ What changed in each release. Versions follow [semantic versioning](https://semv
 - **Custom themes.** Create and share custom theme files. Drop them in the app themes directory and have the app look exactly how you like.
 - **Reopen a closed tab.** Press `Ctrl+Shift+T` to bring back the last tab you closed with history.
 - **AppImageUpdate** metadata with zsync files are now included.
+- **Name generator.** Generate character names using random selections of names from a large dataset.
 
 ## 0.5.0
 

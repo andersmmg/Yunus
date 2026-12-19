@@ -311,6 +311,12 @@ export interface Settings {
     /** The language of menus, buttons and messages. */
     interface: string;
   };
+  /** The name generator's last choices. */
+  nameGenerator: {
+    places: string[];
+    gender: "any" | "f" | "m";
+    local: boolean;
+  };
   updates: {
     /** Ask GitHub for the latest version at startup. Off unless someone turns it on. */
     checkAtStartup: boolean;
@@ -392,6 +398,7 @@ export const DEFAULT_SETTINGS: Settings = {
     embeddings: { enabled: false, source: "builtin", profileId: "", model: "" },
   },
   language: { writing: "en-US", interface: "en" },
+  nameGenerator: { places: [], gender: "any", local: false },
   updates: { checkAtStartup: false },
   recent: [],
   writingStyles: { custom: [], favorites: [] },
