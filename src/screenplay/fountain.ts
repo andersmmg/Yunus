@@ -28,20 +28,13 @@ function sortMarks(marks: Iterable<EmphasisMark>): EmphasisMark[] {
   return EMPHASIS_MARKS.filter((mark) => set.has(mark));
 }
 
-function sameMarks(
-  a: readonly EmphasisMark[] | undefined,
-  b: readonly EmphasisMark[] | undefined,
-) {
+function sameMarks(a: readonly EmphasisMark[] | undefined, b: readonly EmphasisMark[] | undefined) {
   const left = sortMarks(a ?? []).join(",");
   const right = sortMarks(b ?? []).join(",");
   return left === right;
 }
 
-function addSpan(
-  spans: FountainSpan[],
-  text: string,
-  marks: readonly EmphasisMark[],
-): void {
+function addSpan(spans: FountainSpan[], text: string, marks: readonly EmphasisMark[]): void {
   if (!text) return;
   const sorted = sortMarks(marks);
   const last = spans[spans.length - 1];
@@ -156,8 +149,7 @@ function parseInlineLine(line: string): FountainSpan[] {
   const activeMarks = () => sortMarks(stack.flatMap((frame) => frame.marks));
   const appendToParent = (spans: FountainSpan[]) => {
     const parent = stack[stack.length - 1]!;
-    for (const span of spans)
-      addSpan(parent.spans, span.text, span.marks ?? []);
+    for (const span of spans) addSpan(parent.spans, span.text, span.marks ?? []);
   };
   for (const token of tokenizeInline(line)) {
     if (token.kind === "text") {
@@ -193,9 +185,7 @@ function parseInlineLine(line: string): FountainSpan[] {
     const flattened: FountainSpan[] = [];
     addSpan(flattened, top.openText, parentMarks);
     for (const span of top.spans) {
-      const kept = (span.marks ?? []).filter(
-        (mark) => !top.marks.includes(mark),
-      );
+      const kept = (span.marks ?? []).filter((mark) => !top.marks.includes(mark));
       addSpan(flattened, span.text, kept);
     }
     appendToParent(flattened);
@@ -208,8 +198,7 @@ export function parseFountainSpans(raw: string): FountainSpan[] {
   const spans: FountainSpan[] = [];
   lines.forEach((line, index) => {
     if (index > 0) addSpan(spans, "\n", []);
-    for (const span of parseInlineLine(line))
-      addSpan(spans, span.text, span.marks ?? []);
+    for (const span of parseInlineLine(line)) addSpan(spans, span.text, span.marks ?? []);
   });
   return spans;
 }
@@ -260,9 +249,7 @@ export function parseFountainTitlePage(input: string): ParsedFountainTitlePage {
   return { fields: fields.filter((field) => field.value.trim()), body };
 }
 
-export function formatFountainTitlePage(
-  fields: FountainTitlePageField[],
-): string {
+export function formatFountainTitlePage(fields: FountainTitlePageField[]): string {
   const lines: string[] = [];
   for (const field of fields) {
     const key = field.key.trim();
@@ -293,15 +280,11 @@ export function titlePageFieldsForBook(
     return key === "author" || key === "authors";
   })?.value;
   const author = (book?.author ?? "").trim() || storedAuthor || "";
-  const credit =
-    stored.find((field) => titlePageKey(field.key) === "credit")?.value ?? "";
+  const credit = stored.find((field) => titlePageKey(field.key) === "credit")?.value ?? "";
   const storedCopyright =
-    stored.find((field) => titlePageKey(field.key) === "copyright")?.value ??
-    "";
+    stored.find((field) => titlePageKey(field.key) === "copyright")?.value ?? "";
   const copyright =
-    book?.copyright === undefined
-      ? storedCopyright
-      : book.copyright.replace(/\r\n?/g, "\n").trim();
+    book?.copyright === undefined ? storedCopyright : book.copyright.replace(/\r\n?/g, "\n").trim();
   const remaining = stored.filter((field) => {
     const key = titlePageKey(field.key);
     return (
@@ -351,8 +334,7 @@ function isParentheticalLine(raw: string): boolean {
 function isCueLike(raw: string): boolean {
   let text = raw.trim();
   if (!text || SPECIAL_START.test(text) || /^[*_[(]/.test(text)) return false;
-  while (/\([^()]*\)\s*$/.test(text))
-    text = text.replace(/\([^()]*\)\s*$/, "").trim();
+  while (/\([^()]*\)\s*$/.test(text)) text = text.replace(/\([^()]*\)\s*$/, "").trim();
   if (!text || !hasCase(text)) return false;
   return text === text.toUpperCase();
 }
@@ -461,9 +443,7 @@ export function parseFountain(input: string): FountainElement[] {
     }
     const tight = hasContent && pendingBlank === 0;
     const spans = parseFountainSpans(raw);
-    elements.push(
-      spansHaveMarks(spans) ? { kind, text, spans } : { kind, text },
-    );
+    elements.push(spansHaveMarks(spans) ? { kind, text, spans } : { kind, text });
     if (tight && lastIndex >= 0) elements[lastIndex]!.spaced = false;
     lastIndex = elements.length - 1;
     hasContent = true;
@@ -495,8 +475,7 @@ export function parseFountain(input: string): FountainElement[] {
     }
     const plain = plainFountainText(raw);
     if (inDialogue) {
-      if (isParentheticalLine(plain) && !raw.startsWith("\\("))
-        push("parenthetical", plain, raw);
+      if (isParentheticalLine(plain) && !raw.startsWith("\\(")) push("parenthetical", plain, raw);
       else push("dialogue", plain, raw);
       previousBlank = false;
       continue;
@@ -504,11 +483,7 @@ export function parseFountain(input: string): FountainElement[] {
     if (raw.startsWith("!")) {
       const body = raw.slice(1).trim();
       const trailing = original.slice(original.trimEnd().length);
-      push(
-        "action",
-        `${plainFountainText(body)}${trailing}`,
-        `${body}${trailing}`,
-      );
+      push("action", `${plainFountainText(body)}${trailing}`, `${body}${trailing}`);
       previousBlank = false;
       continue;
     }
@@ -539,11 +514,7 @@ export function parseFountain(input: string): FountainElement[] {
     if (raw.startsWith("~")) {
       const body = raw.slice(1).trim();
       const trailing = original.slice(original.trimEnd().length);
-      push(
-        "action",
-        `${plainFountainText(body)}${trailing}`,
-        `${body}${trailing}`,
-      );
+      push("action", `${plainFountainText(body)}${trailing}`, `${body}${trailing}`);
       previousBlank = false;
       continue;
     }
@@ -592,8 +563,7 @@ export function looksLikeFountain(input: string): boolean {
       signals += 1;
     } else if (
       element.kind === "character" &&
-      (elements[i + 1]?.kind === "dialogue" ||
-        elements[i + 1]?.kind === "parenthetical")
+      (elements[i + 1]?.kind === "dialogue" || elements[i + 1]?.kind === "parenthetical")
     ) {
       signals += 1;
     }
@@ -626,10 +596,7 @@ function formatSpans(spans: readonly FountainSpan[]): string {
 }
 
 function elementSpans(element: FountainElement, text: string): FountainSpan[] {
-  if (
-    element.spans &&
-    element.spans.map((span) => span.text).join("") === text
-  ) {
+  if (element.spans && element.spans.map((span) => span.text).join("") === text) {
     return element.spans;
   }
   return [{ text }];
@@ -650,11 +617,7 @@ function dropLastChar(spans: readonly FountainSpan[]): FountainSpan[] {
   return out;
 }
 
-function formatCharacter(
-  element: FountainElement,
-  text: string,
-  hasFollowing: boolean,
-): string {
+function formatCharacter(element: FountainElement, text: string, hasFollowing: boolean): string {
   const force = !hasFollowing || !isStandardCue(text);
   return `${force ? "@" : ""}${formatRich(element, text)}`;
 }
@@ -662,20 +625,17 @@ function formatCharacter(
 function formatTransition(element: FountainElement, text: string): string {
   const rich = formatRich(element, text);
   if (isTransition(text)) return rich;
-  if (text.endsWith("<"))
-    return `>${formatSpans(dropLastChar(elementSpans(element, text)))}\\<`;
+  if (text.endsWith("<")) return `>${formatSpans(dropLastChar(elementSpans(element, text)))}\\<`;
   return `>${rich}`;
 }
 
 function formatElement(elements: FountainElement[], index: number): string {
   const element = elements[index]!;
   const text = lineText(element.text);
-  const hasFollowing =
-    element.kind === "character" && followsCue(elements, index);
+  const hasFollowing = element.kind === "character" && followsCue(elements, index);
   switch (element.kind) {
     case "sceneHeading":
-      if (isSceneHeading(text) && text === text.toUpperCase())
-        return formatRich(element, text);
+      if (isSceneHeading(text) && text === text.toUpperCase()) return formatRich(element, text);
       return `.${formatRich(element, text)}`;
     case "action": {
       const rich = formatRich(element, text);
@@ -727,9 +687,7 @@ function collectSpans(node: PmNode): FountainSpan[] {
       const marks = sortMarks(
         (current.marks ?? [])
           .map((mark) => mark.type)
-          .filter((type): type is EmphasisMark =>
-            EMPHASIS_MARKS.includes(type as EmphasisMark),
-          ),
+          .filter((type): type is EmphasisMark => EMPHASIS_MARKS.includes(type as EmphasisMark)),
       );
       addSpan(spans, current.text ?? "", marks);
       return;
@@ -756,13 +714,7 @@ function collectText(node: PmNode): string {
 
 function blockText(node: PmNode): string {
   const direct = (node.content ?? []).some((child) =>
-    [
-      "paragraph",
-      "heading",
-      "screenplayLine",
-      "blockquote",
-      "listItem",
-    ].includes(child.type),
+    ["paragraph", "heading", "screenplayLine", "blockquote", "listItem"].includes(child.type),
   );
   if (!direct) return collectText(node).trim();
   return (node.content ?? [])
@@ -801,9 +753,7 @@ function lineNode(element: FountainElement): PmNode {
     .map((span) => ({
       type: "text" as const,
       text: span.text,
-      ...(span.marks?.length
-        ? { marks: span.marks.map((mark) => ({ type: mark })) }
-        : {}),
+      ...(span.marks?.length ? { marks: span.marks.map((mark) => ({ type: mark })) } : {}),
     }));
   return {
     type: "screenplayLine",
@@ -827,22 +777,15 @@ export function fountainToDoc(text: string): PmNode {
   return docFromElements(parseFountain(text));
 }
 
-export function parseFountainScenes(
-  text: string,
-  fallbackTitle = "Scene",
-): FountainScene[] {
+export function parseFountainScenes(text: string, fallbackTitle = "Scene"): FountainScene[] {
   const elements = parseFountain(text);
   const groups: { title: string; elements: FountainElement[] }[] = [];
   let current: FountainElement[] = [];
   const pushCurrent = () => {
     if (current.length === 0) return;
-    const heading =
-      current[0]?.kind === "sceneHeading" ? current[0]!.text.trim() : "";
+    const heading = current[0]?.kind === "sceneHeading" ? current[0]!.text.trim() : "";
     const title =
-      heading ||
-      (groups.length === 0
-        ? fallbackTitle
-        : `${fallbackTitle} ${groups.length + 1}`);
+      heading || (groups.length === 0 ? fallbackTitle : `${fallbackTitle} ${groups.length + 1}`);
     groups.push({ title, elements: current });
     current = [];
   };

@@ -264,7 +264,9 @@ const BLOCKS = new Set([
 
 function inlineRawText(nodes: PmNode[] | undefined): string {
   return (nodes ?? [])
-    .map((node) => (node.type === "text" ? (node.text ?? "") : node.type === "hardBreak" ? "\n" : ""))
+    .map((node) =>
+      node.type === "text" ? (node.text ?? "") : node.type === "hardBreak" ? "\n" : "",
+    )
     .join("");
 }
 

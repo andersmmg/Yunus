@@ -128,9 +128,7 @@ describe("NameMatcher", () => {
       ],
       true,
     );
-    expect(found(matcher, "MAYA (V.O.)")).toEqual([
-      ["MAYA", "Maya"],
-    ]);
+    expect(found(matcher, "MAYA (V.O.)")).toEqual([["MAYA", "Maya"]]);
     expect(found(matcher, "ARIA enters.")).toEqual([["ARIA", "Maya Vale"]]);
     expect(found(matcher, "MAYA VALE watches.")).toEqual([["MAYA VALE", "Maya Vale"]]);
     expect(found(matcher, "Maya sleeps.")).toEqual([["Maya", "Maya"]]);

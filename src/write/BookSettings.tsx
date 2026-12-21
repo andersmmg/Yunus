@@ -106,11 +106,7 @@ function BookForm({
       </label>
       <label className="field">
         <span className="field-label">{t("Copyright")}</span>
-        <input
-          className="input"
-          value={copyright}
-          onChange={(e) => setCopyright(e.target.value)}
-        />
+        <input className="input" value={copyright} onChange={(e) => setCopyright(e.target.value)} />
       </label>
       <label className="field" style={{ maxWidth: "14rem" }}>
         <span className="field-label">{t("Target words")}</span>

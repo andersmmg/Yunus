@@ -2,8 +2,10 @@
 
 What changed in each release. Versions follow [semantic versioning](https://semver.org/), and the newest is at the top. The notes for a release are also what the app shows under Help > "Check for updates".
 
-## Next
+## 0.5.1
 
+- **Screenplay editor.** Write screenplays in a new document with scene headings, action, character cues, parentheticals, dialogue and transitions.
+- **Fountain import and export.** Import Fountain files and export a screenplay as a Fountain file.
 - **Theme overrides.** All of the main theme options can now be overridden from themes easily in settings.
 - **Custom themes.** Create and share custom theme files. Drop them in the app themes directory and have the app look exactly how you like.
 - **Reopen a closed tab.** Press `Ctrl+Shift+T` to bring back the last tab you closed with history.

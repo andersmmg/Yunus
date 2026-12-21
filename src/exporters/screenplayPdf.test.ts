@@ -120,7 +120,9 @@ describe("screenplay PDF format", () => {
     expect(made.css).toContain(
       ".doc-screenplay { margin: 0; padding: 0; font-family: 'Courier Prime', 'Courier New', monospace; font-size: 12pt; line-height: 16px;",
     );
-    expect(made.css).toContain(".screenplay-page { position: relative; height: 719.5pt; overflow: hidden;");
+    expect(made.css).toContain(
+      ".screenplay-page { position: relative; height: 719.5pt; overflow: hidden;",
+    );
     expect(made.css).toContain(
       '.screenplay-line[data-screenplay-kind="character"] { margin-left: 144pt; text-transform: uppercase; }',
     );
@@ -255,10 +257,7 @@ describe("screenplay PDF format", () => {
     expect(linesOf(root)[1]!.innerHTML).toBe("<strong><u>MAYA</u></strong>");
 
     const written = buildScreenplayPrintDocument(
-      fixtureInput(
-        { ...sceneOptions(), screenplayFont: "'OpenDyslexic', sans-serif" },
-        snapshot,
-      ),
+      fixtureInput({ ...sceneOptions(), screenplayFont: "'OpenDyslexic', sans-serif" }, snapshot),
     );
     expect(written.html).toBe(made.html);
     expect(written.css).toContain("font-family: 'OpenDyslexic', sans-serif;");
@@ -276,11 +275,7 @@ describe("screenplay PDF format", () => {
           {
             kind: "action",
             text: `Start ${longWord} end.`,
-            spans: [
-              { text: "Start " },
-              { text: longWord, marks: ["bold"] },
-              { text: " end." },
-            ],
+            spans: [{ text: "Start " }, { text: longWord, marks: ["bold"] }, { text: " end." }],
           },
         ],
       },
@@ -288,7 +283,9 @@ describe("screenplay PDF format", () => {
     const root = parse(buildScreenplayPrintDocument(fixtureInput(sceneOptions(), snapshot)).html);
     const lines = linesOf(root).map((line_) => line_.innerHTML);
     expect(lines.join("").replace(/<[^>]+>/g, "")).toBe(`Start${longWord} end.`);
-    expect(lines.every((line_) => !line_.includes("<strong>") || line_.includes("</strong>"))).toBe(true);
+    expect(lines.every((line_) => !line_.includes("<strong>") || line_.includes("</strong>"))).toBe(
+      true,
+    );
     expect(lines.some((line_) => line_.includes("<strong>"))).toBe(true);
   });
 
@@ -308,7 +305,9 @@ describe("screenplay PDF format", () => {
     ]);
     const made = buildScreenplayPrintDocument(fixtureInput(sceneOptions(), snapshot));
     expect(made.css).toContain("height: 16px; min-height: 16px; line-height: 16px;");
-    expect(made.css).toContain('.screenplay-line[data-screenplay-spaced="false"] { margin-bottom: 0; }');
+    expect(made.css).toContain(
+      '.screenplay-line[data-screenplay-spaced="false"] { margin-bottom: 0; }',
+    );
     const lines = linesOf(parse(made.html));
     expect(lines.map((line_) => line_.textContent)).toEqual(["First.", "Second.", "", "After."]);
     expect(lines[0]!.getAttribute("data-screenplay-spaced")).toBe("false");
@@ -355,11 +354,9 @@ describe("screenplay PDF format", () => {
     const root = parse(made.html);
     const pages = pagesOf(root);
     expect(pages).toHaveLength(3);
-    expect(pages.map((page) => page.querySelector(".screenplay-page-number")!.textContent)).toEqual([
-      "",
-      "2.",
-      "3.",
-    ]);
+    expect(pages.map((page) => page.querySelector(".screenplay-page-number")!.textContent)).toEqual(
+      ["", "2.", "3."],
+    );
     expect(pages[0]!.classList.contains("new-page")).toBe(false);
     expect(pages[1]!.classList.contains("new-page")).toBe(true);
   });

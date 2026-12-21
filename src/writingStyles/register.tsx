@@ -198,7 +198,10 @@ function useStyleDialog() {
 
 let latestStatus = 0;
 
-async function contextBookId(context: { bookId?: string; nodeId?: string }): Promise<string | null> {
+async function contextBookId(context: {
+  bookId?: string;
+  nodeId?: string;
+}): Promise<string | null> {
   if (context.bookId) return context.bookId;
   if (!context.nodeId) return null;
   try {

@@ -52,11 +52,7 @@ export const ScreenplayLine = Node.create({
     return [{ tag: "p[data-screenplay-kind]", priority: 60 }];
   },
   renderHTML({ HTMLAttributes }) {
-    return [
-      "p",
-      mergeAttributes(HTMLAttributes, { class: "screenplay-line", dir: "auto" }),
-      0,
-    ];
+    return ["p", mergeAttributes(HTMLAttributes, { class: "screenplay-line", dir: "auto" }), 0];
   },
 });
 

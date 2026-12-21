@@ -73,7 +73,12 @@ describe("scene heading sources", () => {
     expect(sceneHeadingsBefore(doc, 0)).toEqual([]);
     expect(
       earlierSceneHeadings(doc, lastPos(doc), ["int. kitchen - night", "EXT. CAR - NIGHT"]),
-    ).toEqual(["int. kitchen - night", "EXT. CAR - NIGHT", "INT. KITCHEN - NIGHT", "EXT. STREET - DAY"]);
+    ).toEqual([
+      "int. kitchen - night",
+      "EXT. CAR - NIGHT",
+      "INT. KITCHEN - NIGHT",
+      "EXT. STREET - DAY",
+    ]);
   });
 
   it("collects earlier locations and adds the standard times", () => {

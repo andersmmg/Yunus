@@ -45,7 +45,8 @@ export function sceneHeadingsBefore(doc: ProseNode, blockPos: number): string[] 
   const headings: string[] = [];
   doc.forEach((node, offset) => {
     if (offset >= blockPos) return;
-    if (node.type.name !== "screenplayLine" || cleanKind(node.attrs.kind) !== "sceneHeading") return;
+    if (node.type.name !== "screenplayLine" || cleanKind(node.attrs.kind) !== "sceneHeading")
+      return;
     const heading = tidy(node.textContent).toUpperCase();
     if (heading) headings.push(heading);
   });

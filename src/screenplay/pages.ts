@@ -4,12 +4,7 @@ import { t } from "../lib/i18n";
 import { formatNumber } from "../lib/text";
 import type { PmNode } from "../lib/types";
 import type { FountainSpan } from "./fountain";
-import {
-  cleanLineKind,
-  spacedAfter,
-  type ScreenplayLineKind,
-  type SpacedLine,
-} from "./model";
+import { cleanLineKind, spacedAfter, type ScreenplayLineKind, type SpacedLine } from "./model";
 
 export const SCREENPLAY_LINES_PER_PAGE = 57;
 
@@ -99,10 +94,7 @@ function trimSpace(chars: readonly RichChar[]): RichChar[] {
   return chars.slice(start, end);
 }
 
-export function wrapScreenplayChars(
-  input: readonly RichChar[],
-  width: number,
-): RichChar[][] {
+export function wrapScreenplayChars(input: readonly RichChar[], width: number): RichChar[][] {
   let end = input.length;
   let trailingSpaces = 0;
   while (end > 0 && input[end - 1]!.ch === " ") {
@@ -265,7 +257,8 @@ function buildUnits(elements: readonly ScreenplayElement[]): Unit[] {
       const cueLines = wrapScreenplayChars(cueWrapped, SCREENPLAY_PRINT_WIDTHS.character).length;
       const rest: { kind: ScreenplayLineKind; chars: RichChar[]; element: number }[] = [];
       for (const part of parts.slice(1)) {
-        for (const chars of part.lines) rest.push({ kind: part.kind, chars, element: part.element });
+        for (const chars of part.lines)
+          rest.push({ kind: part.kind, chars, element: part.element });
       }
       units.push({
         type: "speech",
@@ -369,7 +362,10 @@ export function paginateScreenplayElements(
     for (const part of unit.parts) addPart(part);
     if (unit.spaced) gapAfterLast();
   };
-  const addContinuation = (unit: Extract<Unit, { type: "speech" }>, remaining: typeof unit.rest) => {
+  const addContinuation = (
+    unit: Extract<Unit, { type: "speech" }>,
+    remaining: typeof unit.rest,
+  ) => {
     const cueChars = wrapScreenplayChars(
       plainChars(contCue(unit.cue), true),
       SCREENPLAY_PRINT_WIDTHS.character,
@@ -499,7 +495,8 @@ export function paginateScreenplayElements(
         }
         const take = available;
         if (take >= ACTION_MIN_ON_PAGE && remaining - take >= ACTION_MIN_NEXT_PAGE) {
-          for (const chars of lines.slice(placed, placed + take)) addLine(kind, chars, unit.element);
+          for (const chars of lines.slice(placed, placed + take))
+            addLine(kind, chars, unit.element);
           placed += take;
           remaining -= take;
           newPage();
@@ -509,7 +506,8 @@ export function paginateScreenplayElements(
             continue;
           }
           let force = Math.max(1, Math.min(SCREENPLAY_LINES_PER_PAGE, remaining - 1));
-          for (const chars of lines.slice(placed, placed + force)) addLine(kind, chars, unit.element);
+          for (const chars of lines.slice(placed, placed + force))
+            addLine(kind, chars, unit.element);
           placed += force;
           remaining -= force;
           newPage();
@@ -597,7 +595,8 @@ export function estimateScreenplayPages(doc: ProseNode): ScreenplayPageEstimate 
       return;
     }
     const text = blockText(node);
-    const spaced = node.type.name === "screenplayLine" && node.attrs.spaced === false ? false : undefined;
+    const spaced =
+      node.type.name === "screenplayLine" && node.attrs.spaced === false ? false : undefined;
     elements.push({
       kind: kind === "other" ? "action" : kind,
       text,

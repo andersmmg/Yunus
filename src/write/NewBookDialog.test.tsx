@@ -71,7 +71,11 @@ describe("new book dialog", () => {
       create.click();
       await pending;
     });
-    await expect(pending).resolves.toEqual({ title: "The Film", action: "create", format: "prose" });
+    await expect(pending).resolves.toEqual({
+      title: "The Film",
+      action: "create",
+      format: "prose",
+    });
   });
 
   it("uses a format given by the opener and sends it to the planner", async () => {
@@ -91,6 +95,10 @@ describe("new book dialog", () => {
       plan.click();
       await pending;
     });
-    await expect(pending).resolves.toEqual({ title: "The Film", action: "plan", format: "screenplay" });
+    await expect(pending).resolves.toEqual({
+      title: "The Film",
+      action: "plan",
+      format: "screenplay",
+    });
   });
 });

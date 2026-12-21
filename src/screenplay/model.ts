@@ -134,10 +134,7 @@ export function cleanScreenplayKeys(value: unknown): ScreenplayKeys {
   };
 }
 
-export function enterKind(
-  kind: ScreenplayLineKind,
-  keys?: ScreenplayKeysInput,
-): ScreenplayKind {
+export function enterKind(kind: ScreenplayLineKind, keys?: ScreenplayKeysInput): ScreenplayKind {
   if (kind === "centered" || kind === "pageBreak") return "action";
   const chosen = keys?.enter?.[kind];
   return isScreenplayKind(chosen) ? chosen : DEFAULT_ENTER_KIND[kind];

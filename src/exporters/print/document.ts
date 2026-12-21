@@ -30,10 +30,7 @@ import {
   type ChapterOutline,
 } from "../novel/structure";
 import { renderArticle, type ArticleLinks } from "../wiki/article";
-import {
-  elementsFromDoc,
-  titlePageFieldsForBook,
-} from "../../screenplay/fountain";
+import { elementsFromDoc, titlePageFieldsForBook } from "../../screenplay/fountain";
 import {
   paginateScreenplayElements,
   richLineHtml,
@@ -489,15 +486,11 @@ function screenplayTitlePageHtml(
   const credit = valueOf("credit") || (author ? "written by" : "");
   const source = valueOf("source");
   const remaining = fields.filter(
-    (field) =>
-      !["title", "credit", "author", "authors", "source"].includes(keyOf(field.key)),
+    (field) => !["title", "credit", "author", "authors", "source"].includes(keyOf(field.key)),
   );
   const lines = (text: string) => escapeHtml(text).split("\n").join("<br>");
   const lower = remaining
-    .map(
-      (field) =>
-        `<p class="screenplay-title-field">${lines(field.value)}</p>`,
-    )
+    .map((field) => `<p class="screenplay-title-field">${lines(field.value)}</p>`)
     .join("");
   return (
     `<section class="title-page screenplay-title-page">` +

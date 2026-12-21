@@ -28,7 +28,11 @@ function action(text: string) {
   return line("action", text);
 }
 
-const element = (kind: ScreenplayElement["kind"], text: string, spaced = true): ScreenplayElement => ({
+const element = (
+  kind: ScreenplayElement["kind"],
+  text: string,
+  spaced = true,
+): ScreenplayElement => ({
   kind,
   text,
   ...(spaced ? {} : { spaced: false }),
@@ -76,8 +80,7 @@ describe("estimateScreenplayPages", () => {
   });
 
   it("counts single-spaced action lines without a blank line after each one", () => {
-    const tight = (text: string) =>
-      ({ ...action(text), attrs: { kind: "action", spaced: false } });
+    const tight = (text: string) => ({ ...action(text), attrs: { kind: "action", spaced: false } });
     const blocks = Array.from({ length: 57 }, (_, index) => tight(`Action ${index + 1}.`));
     expect(estimateScreenplayPages(doc(blocks)).pages).toBe(1);
     const over = [...blocks, tight("Action 58.")];
@@ -96,7 +99,11 @@ describe("paginateScreenplayElements", () => {
     ];
     const paged = paginateScreenplayElements(elements);
     expect(paged.pages).toBe(2);
-    expect(paged.pagesOfLines[0]!.lines.at(-1)!.chars.map((c) => c.ch).join("")).toBe("(MORE)");
+    expect(
+      paged.pagesOfLines[0]!.lines.at(-1)!
+        .chars.map((c) => c.ch)
+        .join(""),
+    ).toBe("(MORE)");
     expect(paged.pagesOfLines[1]!.lines[0]!.kind).toBe("character");
     expect(paged.pagesOfLines[1]!.lines[0]!.chars.map((c) => c.ch).join("")).toBe("MAYA (CONT'D)");
     expect(paged.pagesOfLines[1]!.lines[1]!.kind).toBe("dialogue");
@@ -110,10 +117,16 @@ describe("paginateScreenplayElements", () => {
     ];
     const paged = paginateScreenplayElements(elements);
     expect(paged.pages).toBe(2);
-    expect(paged.pagesOfLines[0]!.lines.at(-1)!.chars.map((c) => c.ch).join("")).toBe("(MORE)");
-    expect(paged.pagesOfLines[0]!.lines.at(-2)!.chars.map((c) => c.ch).join("")).toBe(
-      "word word word word word word word",
-    );
+    expect(
+      paged.pagesOfLines[0]!.lines.at(-1)!
+        .chars.map((c) => c.ch)
+        .join(""),
+    ).toBe("(MORE)");
+    expect(
+      paged.pagesOfLines[0]!.lines.at(-2)!
+        .chars.map((c) => c.ch)
+        .join(""),
+    ).toBe("word word word word word word word");
     expect(paged.pagesOfLines[1]!.lines[0]!.chars.map((c) => c.ch).join("")).toBe("MAYA (CONT'D)");
   });
 
@@ -146,11 +159,15 @@ describe("paginateScreenplayElements", () => {
   it("keeps every page within the 57-slot grid on a long scene", () => {
     const elements: ScreenplayElement[] = [];
     for (let index = 0; index < 80; index += 1) {
-      elements.push(element("action", `Action ${index + 1} crosses the cold valley toward the gate.`));
+      elements.push(
+        element("action", `Action ${index + 1} crosses the cold valley toward the gate.`),
+      );
       if (index % 3 === 0) {
         elements.push(element("sceneHeading", `INT. ROOM ${index + 1} - DAY`));
         elements.push(element("character", "MAYA", false));
-        elements.push(element("dialogue", "We should keep moving before the snow closes the road."));
+        elements.push(
+          element("dialogue", "We should keep moving before the snow closes the road."),
+        );
       }
     }
     const paged = paginateScreenplayElements(elements);

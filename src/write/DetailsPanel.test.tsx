@@ -24,8 +24,7 @@ vi.mock("../facts", () => ({
 }));
 vi.mock("../writingStyles/SceneStyleField", () => ({ SceneStyleField: () => null }));
 vi.mock("../state/project", () => ({
-  useTitles: (selector: (state: unknown) => unknown) =>
-    selector({ entries: [], byId: new Map() }),
+  useTitles: (selector: (state: unknown) => unknown) => selector({ entries: [], byId: new Map() }),
 }));
 vi.mock("../state/nav", () => ({
   useNav: (selector: (state: unknown) => unknown) => selector({ go: () => {} }),

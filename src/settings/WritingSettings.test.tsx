@@ -113,7 +113,9 @@ describe("WritingSettings", () => {
     expect(host.querySelectorAll(".screenplay-key-divider")).toHaveLength(1);
     expect(host.querySelectorAll(".screenplay-key-row select")).toHaveLength(5);
     expect(
-      [...host.querySelectorAll(".screenplay-key-row .field-label")].map((label) => label.textContent),
+      [...host.querySelectorAll(".screenplay-key-row .field-label")].map(
+        (label) => label.textContent,
+      ),
     ).toEqual([
       "Element:",
       "Enter creates:",
@@ -126,7 +128,9 @@ describe("WritingSettings", () => {
     const enter = host.querySelector<HTMLSelectElement>('select[aria-label="Enter creates"]')!;
     const tab = host.querySelector<HTMLSelectElement>('select[aria-label="Tab creates"]')!;
     const next = host.querySelector<HTMLSelectElement>('select[aria-label="Tab switches to"]')!;
-    const prev = host.querySelector<HTMLSelectElement>('select[aria-label="Shift+Tab switches to"]')!;
+    const prev = host.querySelector<HTMLSelectElement>(
+      'select[aria-label="Shift+Tab switches to"]',
+    )!;
     expect(enter.value).toBe(DEFAULT_SCREENPLAY_KEYS.enter.action);
     expect(tab.value).toBe(DEFAULT_SCREENPLAY_KEYS.tab.action);
     expect(next.value).toBe(DEFAULT_SCREENPLAY_KEYS.nextTab.action);

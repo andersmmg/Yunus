@@ -181,10 +181,8 @@ export default function ExportView() {
     return {
       format: given?.format ?? ("json" as FormatId),
       pageId: given?.pageId ?? (previous?.view === "page" ? previous.id : undefined),
-      bookId:
-        given?.bookId ?? (previous?.view === "write" ? previous.bookId : undefined),
-      sceneId:
-        given?.sceneId ?? (previous?.view === "write" ? previous.nodeId : undefined),
+      bookId: given?.bookId ?? (previous?.view === "write" ? previous.bookId : undefined),
+      sceneId: given?.sceneId ?? (previous?.view === "write" ? previous.nodeId : undefined),
       scope: given?.scope,
     };
   });
@@ -203,10 +201,7 @@ export default function ExportView() {
     () => (bookIdForTree ? api.nodes.tree(bookIdForTree) : Promise.resolve([])),
     [bookIdForTree, version],
   );
-  const scenes = useMemo(
-    () => (nodeTree ?? []).filter((n) => n.kind === "scene"),
-    [nodeTree],
-  );
+  const scenes = useMemo(() => (nodeTree ?? []).filter((n) => n.kind === "scene"), [nodeTree]);
 
   const options: ExportOptions = useMemo(() => {
     const merged = { ...DEFAULT_OPTIONS, ...format.defaults, ...choices };

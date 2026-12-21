@@ -171,10 +171,7 @@ export class NameMatcher {
   }
 }
 
-const cached = new Map<
-  boolean,
-  { entries: readonly TitleEntry[]; matcher: NameMatcher }
->();
+const cached = new Map<boolean, { entries: readonly TitleEntry[]; matcher: NameMatcher }>();
 
 /**
  * One matcher per list of titles and mode. It only changes when the names themselves

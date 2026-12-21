@@ -330,7 +330,10 @@ describe("Fountain conversion", () => {
       { text: "strong quiet", marks: ["bold", "underline"] },
       { text: " words." },
     ]);
-    expect(elements[0]).toMatchObject({ text: "FADE IN:", spans: [{ text: "FADE IN:", marks: ["bold"] }] });
+    expect(elements[0]).toMatchObject({
+      text: "FADE IN:",
+      spans: [{ text: "FADE IN:", marks: ["bold"] }],
+    });
     expect(elements[2]).toMatchObject({ text: "MAYA", spans: [{ text: "MAYA", marks: ["bold"] }] });
     expect(elements[3]).toMatchObject({
       text: "(softly)",

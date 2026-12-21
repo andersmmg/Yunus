@@ -1107,7 +1107,8 @@ function fixupTransaction(
             let end = oldText.length;
             while (end > 0 && /\s/.test(oldText[end - 1]!)) end -= 1;
             const hasExtension = shape.extStart < node.content.size;
-            const suffix = hasExtension && oldText.slice(0, end).endsWith(")") ? "(CONT'D)" : " (CONT'D)";
+            const suffix =
+              hasExtension && oldText.slice(0, end).endsWith(")") ? "(CONT'D)" : " (CONT'D)";
             const content = node.content
               .cut(0, end)
               .append(Fragment.from(node.type.schema.text(suffix)));
