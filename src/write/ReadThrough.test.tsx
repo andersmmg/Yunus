@@ -147,7 +147,7 @@ describe("ReadThrough", () => {
       ...mocks.node!,
       content: {
         type: "doc",
-        content: Array.from({ length: 28 }, (_, index) => ({
+        content: Array.from({ length: 30 }, (_, index) => ({
           type: "screenplayLine",
           attrs: { kind: "action" },
           content: [{ type: "text", text: `Action ${index + 1}.` }],
