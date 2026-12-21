@@ -86,7 +86,7 @@ describe("upgrade", () => {
     await toast.waitFor();
     assert.match(
       await toast.innerText(),
-      /which added things this version can't read\. Update Yunus to 99\.0 or later to open it\./,
+      /It uses things that this version can't read\. Update Yunus to 99\.0 or later to open it\./,
     );
     await app.screenshot("upgrade-too-new");
     assert.equal(await app.page.locator(".topbar").count(), 0, "still on the start screen");

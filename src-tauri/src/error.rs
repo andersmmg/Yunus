@@ -123,7 +123,7 @@ impl AppError {
     /// The file's minimum reader version is newer than this app.
     pub fn too_new(saved_by: Option<&str>, needed: &str) -> Self {
         let message = match saved_by {
-            Some(by) => format!("This project was saved by Yunus {by}, which added things this version can't read. Update Yunus to {needed} or later to open it."),
+            Some(by) => format!("This project was saved by Yunus {by}. It uses things that this version can't read. Update Yunus to {needed} or later to open it."),
             None => format!("This project needs Yunus {needed} or later, which added things this version can't read. Update Yunus to open it."),
         };
         Self::new("TOO_NEW", message)

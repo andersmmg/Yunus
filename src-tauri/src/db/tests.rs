@@ -345,7 +345,10 @@ fn a_file_with_screenplay_lines_needs_yunus_0_5_to_read() {
     assert_eq!(error.code, "TOO_NEW");
     assert_eq!(
         error.message,
-        "This project was saved by Yunus 0.5, which added things this version can't read. Update Yunus to 0.5 or later to open it."
+        format!(
+            "This project was saved by Yunus {}. It uses things that this version can't read. Update Yunus to 0.5 or later to open it.",
+            version_for_people(&this_version())
+        )
     );
     // This version reads its own file.
     assert!(check_readable(&saved, schema_version(), schema_version()).is_ok());
@@ -424,7 +427,7 @@ fn a_file_that_needs_a_newer_yunus_is_refused_naming_the_version() {
     let message = refused(&file, "TOO_NEW");
     assert_eq!(
         message,
-        "This project was saved by Yunus 99.0.2, which added things this version can't read. Update Yunus to 99.0 or later to open it."
+        "This project was saved by Yunus 99.0.2. It uses things that this version can't read. Update Yunus to 99.0 or later to open it."
     );
     assert_eq!(validate_project_file(&file).unwrap_err().code, "TOO_NEW");
 
