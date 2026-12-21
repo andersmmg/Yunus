@@ -264,7 +264,7 @@ fn this_version_can_read_what_it_writes() {
         minimum <= this_version(),
         "MIN_READER_VERSION is newer than the app"
     );
-    assert_eq!(MIN_READER_VERSION, "0.1.0");
+    assert_eq!(MIN_READER_VERSION, "0.5.0");
 }
 
 #[test]
@@ -291,7 +291,7 @@ fn every_project_records_the_versions_that_can_read_it() {
     let (minimum, written) = engine
         .read(|c| Ok((meta(c, META_MIN_READER), meta(c, META_WRITTEN_BY))))
         .unwrap();
-    assert_eq!(minimum.as_deref(), Some("0.1.0"));
+    assert_eq!(minimum.as_deref(), Some("0.5.0"));
     assert_eq!(written.as_deref(), Some(APP_VERSION));
     assert!(!engine.status().dirty, "recording them is not an edit");
 
@@ -299,8 +299,56 @@ fn every_project_records_the_versions_that_can_read_it() {
     engine.allow_path(&file);
     call(&engine, "project.saveAs", json!({ "path": file }));
     let saved = Connection::open(&file).unwrap();
-    assert_eq!(meta(&saved, META_MIN_READER).as_deref(), Some("0.1.0"));
+    assert_eq!(meta(&saved, META_MIN_READER).as_deref(), Some("0.5.0"));
     assert_eq!(meta(&saved, META_WRITTEN_BY).as_deref(), Some(APP_VERSION));
+}
+
+#[test]
+fn a_file_with_screenplay_lines_needs_yunus_0_5_to_read() {
+    let (engine, _host, dir) = Engine::for_test();
+    call(&engine, "project.new", json!({ "name": "Script" }));
+    let book = call(&engine, "books.list", json!({}));
+    let book_id = book[0]["id"].as_str().unwrap().to_string();
+    let tree = call(&engine, "nodes.tree", json!({ "bookId": book_id }));
+    let scene = tree
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|node| node["kind"] == "scene")
+        .unwrap()["id"]
+        .clone();
+    call(
+        &engine,
+        "nodes.update",
+        json!({
+            "id": scene,
+            "patch": { "content": { "type": "doc", "content": [
+                { "type": "screenplayLine", "attrs": { "kind": "sceneHeading" },
+                  "content": [{ "type": "text", "text": "INT. KITCHEN - NIGHT" }] }
+            ]}}
+        }),
+    );
+    let file = dir.0.join("script.yunus");
+    engine.allow_path(&file);
+    call(&engine, "project.saveAs", json!({ "path": file }));
+
+    let saved = Connection::open(&file).unwrap();
+    assert_eq!(
+        meta(&saved, META_MIN_READER).as_deref(),
+        Some(MIN_READER_VERSION)
+    );
+    assert_eq!(MIN_READER_VERSION, "0.5.0");
+    // An older version refuses the file and names the version to update to.
+    let older = parse_version("0.4.0").unwrap();
+    let error =
+        check_readable_against(&saved, schema_version(), schema_version(), &older).unwrap_err();
+    assert_eq!(error.code, "TOO_NEW");
+    assert_eq!(
+        error.message,
+        "This project was saved by Yunus 0.5, which added things this version can't read. Update Yunus to 0.5 or later to open it."
+    );
+    // This version reads its own file.
+    assert!(check_readable(&saved, schema_version(), schema_version()).is_ok());
 }
 
 #[test]
@@ -1142,6 +1190,48 @@ fn the_sample_projects_upgrade_to_the_schema_of_a_new_project() {
             Some(MIN_READER_VERSION)
         );
     }
+}
+
+#[test]
+fn copyright_moves_from_fountain_title_page_to_its_own_column() {
+    let dir = TestDir::new();
+    let mut conn = open_working(&dir.0.join("working.db")).unwrap();
+    migrate_with(&mut conn, &MIGRATIONS[..6]).unwrap();
+    let publishing = json!({
+        "isbn": "9781234567897",
+        "fountainTitlePage": [
+            { "key": "Source", "value": "A novel" },
+            { "key": "Copyright", "value": "© 2024 Old Writer" },
+            { "key": "Notes", "value": "n" }
+        ]
+    });
+    conn.execute(
+        "INSERT INTO books (id, title, created_at, updated_at, publishing)
+         VALUES ('b1', 'Old Book', 'x', 'x', ?1)",
+        [publishing.to_string()],
+    )
+    .unwrap();
+    migrate_with(&mut conn, MIGRATIONS).unwrap();
+    let copyright: String = conn
+        .query_row("SELECT copyright FROM books WHERE id = 'b1'", [], |r| {
+            r.get(0)
+        })
+        .unwrap();
+    assert_eq!(copyright, "© 2024 Old Writer");
+    let stored: String = conn
+        .query_row("SELECT publishing FROM books WHERE id = 'b1'", [], |r| {
+            r.get(0)
+        })
+        .unwrap();
+    let stored: Value = serde_json::from_str(&stored).unwrap();
+    assert_eq!(stored["isbn"], "9781234567897");
+    assert_eq!(
+        stored["fountainTitlePage"],
+        json!([
+            { "key": "Source", "value": "A novel" },
+            { "key": "Notes", "value": "n" }
+        ])
+    );
 }
 
 #[test]

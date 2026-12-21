@@ -74,7 +74,7 @@ export function registerExporters() {
       order: 42,
       when: hasProject,
       keywords:
-        "json markdown csv yaml xml mediawiki html site sillytavern sqlite docx word epub pdf backup",
+        "json markdown csv yaml xml mediawiki html site sillytavern sqlite docx word epub pdf backup fountain screenplay script",
       run: () => useNav.getState().go({ view: "export" }),
     },
     {
@@ -92,7 +92,7 @@ export function registerExporters() {
       menu: "File",
       order: 40,
       when: hasProject,
-      keywords: "json markdown obsidian docx word text lore",
+      keywords: "json markdown obsidian docx word text lore fountain screenplay script",
       run: () => useNav.getState().go({ view: "import" }),
     },
     {

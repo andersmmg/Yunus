@@ -80,6 +80,13 @@ describe("settings from an older version", () => {
     expect(settings.editor.lineSpacing).toBe(LINE_SPACING.standard);
     expect(settings.editor.writingFont).toBe("");
     expect(settings.editor.paragraphStyle).toBe("spaced");
+    expect(settings.screenplay.autoContd).toBe(true);
+    expect(settings.screenplay.autoNameScenes).toBe(true);
+    expect(settings.screenplay.includeIntExt).toBe(false);
+    expect(settings.screenplay.capitalizeSentences).toBe(true);
+    expect(settings.screenplay.useWritingFont).toBe(false);
+    expect(settings.screenplay.keys.enter.action).toBe("action");
+    expect(settings.screenplay.keys.tab.action).toBe("character");
     expect(settings.help.guideSeen).toBe(false);
     expect(settings.ai.enabled).toBe(true);
     expect(settings.appearance.theme).toBe("parchment");

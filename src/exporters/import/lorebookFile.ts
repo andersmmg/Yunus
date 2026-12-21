@@ -62,6 +62,7 @@ const BOOK_FIELDS = new Set([
   "title",
   "subtitle",
   "author",
+  "copyright",
   "targetWords",
   "createdAt",
   "updatedAt",
@@ -385,6 +386,31 @@ function readPublishing(
     const matter: MatterPage = { include: fields.include !== false, content: content ?? null };
     out[name] = matter;
   }
+  const fountain = value.fountainTitlePage;
+  if (fountain !== undefined && fountain !== null) {
+    if (!Array.isArray(fountain)) {
+      error(".fountainTitlePage", t("must be a list"));
+    } else {
+      const fields: NonNullable<BookPublishing["fountainTitlePage"]> = [];
+      fountain.forEach((entry: unknown, index: number) => {
+        const at = `.fountainTitlePage[${index}]`;
+        if (!isObject(entry)) {
+          error(at, t("must be an object with key and value"));
+          return;
+        }
+        if (typeof entry.key !== "string" || !entry.key.trim()) {
+          error(`${at}.key`, t("is required"));
+          return;
+        }
+        if (typeof entry.value !== "string") {
+          error(`${at}.value`, t("must be text"));
+          return;
+        }
+        if (entry.value.trim()) fields.push({ key: entry.key.trim(), value: entry.value.trim() });
+      });
+      if (fields.length) out.fountainTitlePage = fields;
+    }
+  }
   if (Array.isArray(value.appendices)) {
     const appendices: AppendixSpec[] = [];
     value.appendices.forEach((entry: unknown, index) => {
@@ -569,6 +595,7 @@ function readBooks(list: unknown, problems: ImportProblem[]): PayloadBook[] {
       title,
       subtitle: reader.text("subtitle"),
       author: reader.text("author"),
+      copyright: reader.text("copyright"),
       targetWords: reader.whole("targetWords"),
       createdAt: reader.text("createdAt"),
       updatedAt: reader.text("updatedAt"),

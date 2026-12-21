@@ -3,6 +3,7 @@
  * replies are read, and what Create will make.
  */
 
+import type { BookFormat } from "../write/bookFormat";
 import type { Beat } from "./templates";
 
 export const STEPS = [
@@ -47,7 +48,9 @@ export interface PlanChapter {
   scenes: PlanScene[];
 }
 
-export type PlanTarget = { kind: "new"; title: string } | { kind: "existing"; bookId: string };
+export type PlanTarget =
+  | { kind: "new"; title: string; format?: BookFormat }
+  | { kind: "existing"; bookId: string };
 
 export interface PlanState {
   version: 1;
@@ -125,6 +128,8 @@ export function parseStored(text: string | null): PlanState | null {
       };
     });
   const target = record(value.target);
+  const format =
+    target.format === "prose" || target.format === "screenplay" ? target.format : undefined;
   return {
     version: 1,
     step,
@@ -141,7 +146,9 @@ export function parseStored(text: string | null): PlanState | null {
     target:
       target.kind === "existing" && str(target.bookId)
         ? { kind: "existing", bookId: str(target.bookId) }
-        : { kind: "new", title: str(target.title, 200) },
+        : format
+          ? { kind: "new", title: str(target.title, 200), format }
+          : { kind: "new", title: str(target.title, 200) },
   };
 }
 

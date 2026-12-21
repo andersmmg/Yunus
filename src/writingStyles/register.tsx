@@ -9,7 +9,7 @@ import { registerCommands } from "../shell/commands";
 import { aiCommands } from "../ai/enabled";
 import { showDialog } from "../shell/dialogs";
 import { toast } from "../shell/toasts";
-import { useLoad } from "../state/events";
+import { subscribeDataKind, useLoad } from "../state/events";
 import { useLocale } from "../state/language";
 import { useNav, type Route } from "../state/nav";
 import { useProject } from "../state/project";
@@ -17,6 +17,7 @@ import { useUi } from "../state/ui";
 import type { Book, Node } from "../lib/types";
 import { StyleSearchList } from "./StylePicker";
 import { StylesScreen } from "./StylesView";
+import { loadBookFormat, type BookFormat } from "../write/bookFormat";
 import { narrationText } from "./guide";
 import {
   getStyle,
@@ -197,6 +198,16 @@ function useStyleDialog() {
 
 let latestStatus = 0;
 
+async function contextBookId(context: { bookId?: string; nodeId?: string }): Promise<string | null> {
+  if (context.bookId) return context.bookId;
+  if (!context.nodeId) return null;
+  try {
+    return (await api.nodes.get(context.nodeId)).bookId;
+  } catch {
+    return null;
+  }
+}
+
 async function refreshStatus() {
   latestStatus += 1;
   const thisRefresh = latestStatus;
@@ -207,11 +218,17 @@ async function refreshStatus() {
   }
   try {
     const context = contextOf(useNav.getState().route);
-    const [effective, guide] = await Promise.all([
+    const bookId = await contextBookId(context);
+    const [effective, guide, format] = await Promise.all([
       resolveEffectiveStyle(context),
       resolveGuide(context),
+      bookId ? loadBookFormat(bookId) : Promise.resolve<BookFormat>("prose"),
     ]);
     if (thisRefresh !== latestStatus) return;
+    if (format === "screenplay") {
+      setStatusItem(STATUS_KEY, null);
+      return;
+    }
     const name = narrationText(guide) ?? effective?.name ?? null;
     setStatusItem(STATUS_KEY, name ? t("Style: {name}", { name }) : t("Style: none"));
   } catch {
@@ -223,6 +240,7 @@ async function refreshStatus() {
 function startStatusItem() {
   void refreshStatus();
   onStyleChoicesChanged(() => void refreshStatus());
+  subscribeDataKind("meta", () => void refreshStatus());
   subscribeLocale(() => void refreshStatus());
   let lastPath = useProject.getState().status.path;
   let lastOpen = useProject.getState().status.open;

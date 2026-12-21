@@ -2,6 +2,8 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 
+import { expandPageLists } from "../editor/convert";
+import { flushOrStop } from "../editor/saving";
 import * as api from "../lib/api";
 import { t } from "../lib/i18n";
 import { NO_PDF_MESSAGE, platform } from "../lib/platform";
@@ -11,7 +13,10 @@ import { useDataVersion, useLoad } from "../state/events";
 import { useLocale } from "../state/language";
 import { useNav } from "../state/nav";
 import { useProject } from "../state/project";
+import { snapshot as snapshotApi } from "./api";
 import { FORMATS, formatById, type ExportFormat, type FormatId } from "./registry";
+import { exportFountain } from "./novel/fountain";
+import { applyScope } from "./scope";
 import {
   isCancelled,
   startExport,
@@ -22,11 +27,21 @@ import {
 import { DEFAULT_OPTIONS, type ExportOptions, type ExportScope } from "./types";
 import { formatBytes, safeFileName } from "./util";
 
-/** Lets a command open this screen ready to export one page. */
-let preset: { format: FormatId; pageId?: string } | null = null;
+/** Lets a command open this screen ready to export one page or scene. */
+let preset: {
+  format: FormatId;
+  pageId?: string;
+  scope?: ExportScope;
+  bookId?: string;
+  sceneId?: string;
+} | null = null;
 
-export function presetExport(format: FormatId, pageId?: string) {
-  preset = { format, pageId };
+export function presetExport(
+  format: FormatId,
+  pageId?: string,
+  options: { scope?: ExportScope; bookId?: string; sceneId?: string } = {},
+) {
+  preset = { format, pageId, ...options };
 }
 
 function pageSizeLabel(size: ExportOptions["pageSize"]): string {
@@ -60,6 +75,8 @@ function scopeLabel(scope: ExportScope): string {
       return t("One page");
     case "book":
       return t("One book");
+    case "scene":
+      return t("Current scene");
     case "books":
       return t("All books");
   }
@@ -159,24 +176,40 @@ export default function ExportView() {
   const [initial] = useState(() => {
     const given = preset;
     preset = null;
-    // Coming from a page, "this page" is the likely meaning of "one page".
+    // Coming from a page or scene, "this" is the likely meaning of one page or scene.
     const previous = useNav.getState().back.at(-1);
     return {
       format: given?.format ?? ("json" as FormatId),
       pageId: given?.pageId ?? (previous?.view === "page" ? previous.id : undefined),
+      bookId:
+        given?.bookId ?? (previous?.view === "write" ? previous.bookId : undefined),
+      sceneId:
+        given?.sceneId ?? (previous?.view === "write" ? previous.nodeId : undefined),
+      scope: given?.scope,
     };
   });
   const [formatId, setFormatId] = useState<FormatId>(initial.format);
   const format = formatById(formatId);
-  const [scope, setScope] = useState<ExportScope>(format.scopes[0]!);
-  const [bookId, setBookId] = useState<string>();
+  const [scope, setScope] = useState<ExportScope>(initial.scope ?? format.scopes[0]!);
+  const [bookId, setBookId] = useState<string | undefined>(initial.bookId);
+  const [sceneId, setSceneId] = useState<string | undefined>(initial.sceneId);
   const [pageId, setPageId] = useState<string | undefined>(initial.pageId);
   const [choices, setChoices] = useState<Partial<ExportOptions>>({});
 
+  // What was chosen may have been deleted since.
+  const chosenBook = books?.find((b) => b.id === bookId) ?? books?.[0];
+  const bookIdForTree = chosenBook?.id;
+  const { data: nodeTree } = useLoad(
+    () => (bookIdForTree ? api.nodes.tree(bookIdForTree) : Promise.resolve([])),
+    [bookIdForTree, version],
+  );
+  const scenes = useMemo(
+    () => (nodeTree ?? []).filter((n) => n.kind === "scene"),
+    [nodeTree],
+  );
+
   const options: ExportOptions = useMemo(() => {
     const merged = { ...DEFAULT_OPTIONS, ...format.defaults, ...choices };
-    // What was chosen may have been deleted since.
-    const chosenBook = books?.find((b) => b.id === bookId) ?? books?.[0];
     // A choice made for one format must not change what another one does.
     const offers = (name: ExportFormat["options"][number]) => format.options.includes(name);
     const manuscriptFormat = offers("manuscriptFormat") && merged.manuscriptFormat;
@@ -186,6 +219,7 @@ export default function ExportView() {
       scope,
       bookId: chosenBook?.id,
       pageId: pages?.some((p) => p.id === pageId) ? pageId : pages?.[0]?.id,
+      sceneId: scenes.some((s) => s.id === sceneId) ? sceneId : scenes[0]?.id,
       manuscriptFormat,
       printReady,
       bookMatter: offers("bookMatter") && merged.bookMatter,
@@ -194,7 +228,7 @@ export default function ExportView() {
       pageSize: printReady && !PRINT_SIZES.includes(merged.pageSize) ? "trade" : merged.pageSize,
       language: choices.language ?? (chosenBook?.publishing?.language?.trim() || merged.language),
     };
-  }, [format, choices, scope, bookId, pageId, books, pages]);
+  }, [format, choices, scope, pageId, sceneId, pages, scenes, chosenBook]);
   const set = <K extends keyof ExportOptions>(key: K, value: ExportOptions[K]) =>
     setChoices((c) => ({ ...c, [key]: value }));
 
@@ -202,6 +236,8 @@ export default function ExportView() {
   const [progress, setProgress] = useState<ExportProgress | null>(null);
   const [result, setResult] = useState<ExportResult | null>(null);
   const [failure, setFailure] = useState<string | null>(null);
+  const [copying, setCopying] = useState(false);
+  const [copied, setCopied] = useState(false);
   // An export carries on if the person goes back to work, and says when it is done.
   const onScreen = useRef(true);
   useEffect(() => {
@@ -232,8 +268,44 @@ export default function ExportView() {
   const suggestedName = () => {
     const page = pages?.find((p) => p.id === options.pageId);
     const book = books?.find((b) => b.id === options.bookId);
-    const base = scope === "page" ? page?.title : scope === "book" ? book?.title : project;
+    const scene = scenes.find((s) => s.id === options.sceneId);
+    const base =
+      scope === "page"
+        ? page?.title
+        : scope === "scene"
+          ? scene?.title
+          : scope === "book"
+            ? book?.title
+            : project;
     return `${safeFileName(base || project || "Yunus")}.${format.extension(options)}`;
+  };
+
+  const copyFountain = async () => {
+    setCopied(false);
+    setFailure(null);
+    setCopying(true);
+    try {
+      await flushOrStop();
+      const everything = await snapshotApi.get();
+      for (const page of everything.pages)
+        page.content = expandPageLists(page.content, everything.pages);
+      for (const node of everything.nodes)
+        node.content = expandPageLists(node.content, everything.pages);
+      const scoped = applyScope(everything, { ...options, bodyFormat: "markdown" });
+      const bytes = exportFountain({
+        snapshot: scoped.snapshot,
+        excludedPages: scoped.excludedPages,
+        assetData: new Map(),
+        options: { ...options, bodyFormat: "markdown" },
+        exportedAt: new Date().toISOString(),
+      });
+      await navigator.clipboard.writeText(new TextDecoder().decode(bytes));
+      setCopied(true);
+    } catch (error) {
+      setFailure(error instanceof Error ? error.message : String(error));
+    } finally {
+      setCopying(false);
+    }
   };
 
   const run = async () => {
@@ -264,10 +336,12 @@ export default function ExportView() {
   };
 
   const has = (name: ExportFormat["options"][number]) => format.options.includes(name);
-  const needsBook = scope === "book";
+  const needsBook = scope === "book" || scope === "scene";
+  const needsScene = scope === "scene";
   const needsPage = scope === "page";
   const wikiIncluded = scope === "project" || scope === "wiki";
-  const novelIncluded = scope === "project" || scope === "book" || scope === "books";
+  const novelIncluded =
+    scope === "project" || scope === "book" || scope === "scene" || scope === "books";
   const running = job !== null;
   const manuscript = options.manuscriptFormat;
   const pageSizes = options.printReady ? PRINT_SIZES : READING_SIZES;
@@ -315,11 +389,30 @@ export default function ExportView() {
               <select
                 className="select"
                 value={options.bookId ?? ""}
-                onChange={(e) => setBookId(e.target.value)}
+                onChange={(e) => {
+                  setBookId(e.target.value);
+                  setSceneId(undefined);
+                }}
               >
                 {(books ?? []).map((b) => (
                   <option key={b.id} value={b.id}>
                     {b.title}
+                  </option>
+                ))}
+              </select>
+            </label>
+          )}
+          {needsScene && (
+            <label className="field">
+              <span className="field-label">{t("Scene")}</span>
+              <select
+                className="select"
+                value={options.sceneId ?? ""}
+                onChange={(e) => setSceneId(e.target.value)}
+              >
+                {scenes.map((scene) => (
+                  <option key={scene.id} value={scene.id}>
+                    {scene.title}
                   </option>
                 ))}
               </select>
@@ -528,11 +621,21 @@ export default function ExportView() {
             <button
               type="button"
               className="btn btn-primary"
-              disabled={running}
+              disabled={running || copying}
               onClick={() => void run()}
             >
               {t("Export…")}
             </button>
+            {formatId === "fountain" && (
+              <button
+                type="button"
+                className="btn"
+                disabled={running || copying}
+                onClick={() => void copyFountain()}
+              >
+                {copying ? t("Copying…") : t("Copy Fountain text")}
+              </button>
+            )}
             {running && (
               <button type="button" className="btn" onClick={() => job?.cancel()}>
                 {t("Cancel")}
@@ -563,6 +666,11 @@ export default function ExportView() {
                   </p>
                 ))}
               </div>
+            )}
+            {copied && (
+              <p className="exporters-result" data-testid="fountain-copied">
+                {t("Copied Fountain text to the clipboard.")}
+              </p>
             )}
             {failure && (
               <p className="exporters-failure" data-testid="export-error">

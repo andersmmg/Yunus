@@ -626,6 +626,23 @@ input[type="radio"]:disabled {
     margin-top: 0.25rem;
     margin-bottom: 0.875rem;
   }
+
+  &.settings-subsetting {
+    margin-left: 1.5rem;
+  }
+
+  &.settings-subsetting.is-disabled {
+    opacity: 0.55;
+    cursor: default;
+  }
+}
+
+.field-hint.settings-subsetting {
+  margin-left: 1.5rem;
+}
+
+.settings-subsetting.is-disabled + .field-hint {
+  opacity: 0.55;
 }
 
 /* ---- Layout --------------------------------------------------------------- */
@@ -1719,6 +1736,40 @@ input[type="radio"]:disabled {
 
 .settings-reset {
   margin-top: 0.25rem;
+}
+
+.screenplay-keys {
+  margin-top: 1.25rem;
+  max-width: 21rem;
+}
+
+.screenplay-key-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 9rem;
+  align-items: center;
+  gap: 0.75rem;
+  margin-bottom: 0.75rem;
+}
+
+.screenplay-key-element {
+  grid-template-columns: auto minmax(0, 9rem);
+  justify-content: start;
+}
+
+.screenplay-key-row .field-label {
+  margin: 0;
+  font-weight: 500;
+}
+
+.screenplay-key-row .select {
+  width: 100%;
+  min-width: 0;
+}
+
+.screenplay-key-divider {
+  height: 1px;
+  margin: 0.75rem 0;
+  background: var(--border);
 }
 
 .theme-mode-row {

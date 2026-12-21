@@ -6,7 +6,11 @@
 import * as lib from "../lib/api";
 import { flushOrStop } from "../editor/saving";
 import { currentLocale, t } from "../lib/i18n";
+import { fontStack } from "../lib/settings";
 import { errorMessage } from "../lib/rpc";
+import { resolveActiveTheme } from "../lib/themes";
+import { useThemes } from "../state/themes";
+import { useSettings } from "../state/settings";
 import { printing, snapshot as snapshotApi } from "./api";
 import { expandPageLists } from "../editor/convert";
 import { LARGEST_VIDEO_TO_EMBED, readAssetBase64 } from "./assets";
@@ -116,6 +120,20 @@ export function startExport(
     check();
 
     onProgress({ label: t("Writing {format}…", { format: format.name }), fraction: null });
+    let taskOptions = options;
+    if (formatId === "screenplay-pdf") {
+      const settings = useSettings.getState().settings;
+      if (settings.screenplay.useWritingFont) {
+        const theme = resolveActiveTheme(settings.appearance.theme, useThemes.getState().custom);
+        taskOptions = {
+          ...options,
+          screenplayFont:
+            fontStack(settings.editor.writingFont) ??
+            theme.fonts.prose ??
+            "'Source Serif 4', Georgia, serif",
+        };
+      }
+    }
     const outcome = await new Promise<
       { base64: string; size: number } | { document: PrintDocument }
     >((resolve, reject) => {
@@ -124,7 +142,7 @@ export function startExport(
           format: formatId,
           snapshot: everything,
           assetData,
-          options,
+          options: taskOptions,
           exportedAt: new Date().toISOString(),
           locale: currentLocale(),
         },

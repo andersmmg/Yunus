@@ -3,6 +3,7 @@
 import { accentColors, normalizeHex, type AccentColors } from "./colors";
 import { DEFAULT_THEME_ROUNDING, builtinThemes, type ThemeMode } from "./themes";
 import type { CustomStyle } from "../writingStyles/types";
+import { defaultScreenplayKeys, type ScreenplayKeys } from "../screenplay/model";
 
 export type ThemeId = string;
 export type { ThemeMode };
@@ -248,6 +249,20 @@ export interface Settings {
     pageWidth: number;
     paragraphStyle: ParagraphStyle;
   };
+  screenplay: {
+    /** Adds ` (CONT'D)` to a repeated character cue when the cue is left. */
+    autoContd: boolean;
+    /** Names a scene from its first scene heading until the writer renames it. */
+    autoNameScenes: boolean;
+    /** Includes the leading INT./EXT. part in a heading-derived scene name. */
+    includeIntExt: boolean;
+    /** Capitalizes the start of dialogue lines and sentences while typing. */
+    capitalizeSentences: boolean;
+    /** Uses the writing font for screenplay lines instead of Courier Prime. */
+    useWritingFont: boolean;
+    /** Where Enter and Tab go from each line type. */
+    keys: ScreenplayKeys;
+  };
   help: {
     /** The first-run guide has been shown. It appears once, and Help can reopen it. */
     guideSeen: boolean;
@@ -366,6 +381,14 @@ export const DEFAULT_SETTINGS: Settings = {
     lineSpacing: LINE_SPACING.standard,
     pageWidth: PAGE_WIDTH.standard,
     paragraphStyle: "spaced",
+  },
+  screenplay: {
+    autoContd: true,
+    autoNameScenes: true,
+    includeIntExt: false,
+    capitalizeSentences: true,
+    useWritingFont: false,
+    keys: defaultScreenplayKeys(),
   },
   help: { guideSeen: false },
   save: { backupsToKeep: 10, autoSaveMinutes: 0, reopenLast: true },

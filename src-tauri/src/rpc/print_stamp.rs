@@ -457,8 +457,54 @@ impl PageStyles {
         Some(out)
     }
 
+    /// The page counter reset set by the matching rules, if any.
+    fn page_reset(&self, page: usize, name: &str) -> Option<i64> {
+        let mut reset = None;
+        for rule in self.matching(name, Side::of(page)) {
+            for (key, value) in &rule.declarations {
+                if key != "counter-reset" {
+                    continue;
+                }
+                let tokens: Vec<&str> = value.split_whitespace().collect();
+                let mut i = 0;
+                while i < tokens.len() {
+                    if tokens[i] == "page" {
+                        reset = Some(
+                            tokens
+                                .get(i + 1)
+                                .and_then(|n| n.parse::<i64>().ok())
+                                .unwrap_or(0),
+                        );
+                        i += if tokens
+                            .get(i + 1)
+                            .and_then(|n| n.parse::<i64>().ok())
+                            .is_some()
+                        {
+                            2
+                        } else {
+                            1
+                        };
+                    } else {
+                        i += 1;
+                    }
+                }
+            }
+        }
+        reset
+    }
+
     /// The margin boxes with something to show on a page.
     pub fn boxes(&self, page: usize, pages: usize, name: &str) -> Vec<MarginBox> {
+        self.boxes_numbered(page, page, pages, name)
+    }
+
+    fn boxes_numbered(
+        &self,
+        page: usize,
+        number: usize,
+        pages: usize,
+        name: &str,
+    ) -> Vec<MarginBox> {
         let mut merged: BTreeMap<&str, HashMap<String, String>> = BTreeMap::new();
         for rule in self.matching(name, Side::of(page)) {
             for (at, declarations) in &rule.boxes {
@@ -475,7 +521,7 @@ impl PageStyles {
             .iter()
             .filter_map(|at| {
                 let declarations = merged.get(at)?;
-                let text = self.content(declarations.get("content")?, page, pages)?;
+                let text = self.content(declarations.get("content")?, number, pages)?;
                 if text.trim().is_empty() {
                     return None;
                 }
@@ -657,7 +703,6 @@ struct Font {
     unicode: HashMap<Vec<u8>, String>,
     widths: HashMap<Vec<u8>, f64>,
     default_width: f64,
-    flipped: bool,
 }
 
 fn hex_bytes(hex: &[u8]) -> Vec<u8> {
@@ -777,15 +822,11 @@ fn read_font(pdf: &PdfIndex, number: u32) -> Option<Font> {
         .and_then(|n| pdf.stream(n))
         .map(|cmap| to_unicode(&cmap))
         .unwrap_or_default();
-    // Cairo's Type3 glyphs are drawn upside down, for its flipped page.
-    let flipped = value(dict, "/FontMatrix")
-        .is_some_and(|m| matches!(array_items(m).get(3), Some(Ok(d)) if *d < 0.0));
     let mut font = Font {
         base,
         code_bytes: 1,
         unicode,
         default_width: 500.0,
-        flipped,
         ..Font::default()
     };
     let subtype = value(dict, "/Subtype").unwrap_or(b"");
@@ -826,6 +867,21 @@ fn read_font(pdf: &PdfIndex, number: u32) -> Option<Font> {
             for (k, w) in array_items(widths).into_iter().enumerate() {
                 if let Ok(w) = w {
                     font.widths.insert(vec![(first + k as u32) as u8], w);
+                }
+            }
+        }
+        // Cairo's Type3 widths are in the glyph space of its FontMatrix, not thousandths
+        // of an em. Without the scale, right-aligned margin boxes sit left of the margin.
+        if subtype == b"/Type3" {
+            if let Some(matrix) = value(dict, "/FontMatrix") {
+                let matrix = array_items(matrix);
+                if let Some(Ok(scale)) = matrix.first() {
+                    let factor = scale * 1000.0;
+                    if factor.is_finite() && factor > 0.0 {
+                        for width in font.widths.values_mut() {
+                            *width *= factor;
+                        }
+                    }
                 }
             }
         }
@@ -1360,6 +1416,59 @@ pub struct Layout<'a> {
 
 /// Adds the margin boxes, and moves pages to their own left margin. Returns `None` if the
 /// PDF cannot be read, in which case the caller keeps the PDF as it was.
+/// Rewrites every page's MediaBox in an appended PDF update, keeping the bytes as they are.
+pub fn set_media_box(bytes: Vec<u8>, width: f64, height: f64) -> Vec<u8> {
+    let Some(pdf) = PdfIndex::read(&bytes) else {
+        return bytes;
+    };
+    let Some(pages) = page_objects(&pdf) else {
+        return bytes;
+    };
+    let mut objects: Vec<(u32, Vec<u8>)> = Vec::new();
+    for &page in &pages {
+        let Some(dict) = pdf.dict(page) else {
+            continue;
+        };
+        let Some((start, end)) = value_span(dict, "/MediaBox") else {
+            continue;
+        };
+        let mut updated = dict.to_vec();
+        updated.splice(start..end, format!("[0 0 {width} {height}]").bytes());
+        let mut object = format!("{page} 0 obj\n").into_bytes();
+        object.extend_from_slice(&updated);
+        object.extend_from_slice(b"\nendobj\n");
+        objects.push((page, object));
+    }
+    if objects.is_empty() {
+        return bytes;
+    }
+    let mut out = bytes.clone();
+    if !out.ends_with(b"\n") {
+        out.push(b'\n');
+    }
+    let mut offsets = Vec::new();
+    for (number, object) in &objects {
+        offsets.push((*number, out.len()));
+        out.extend_from_slice(object);
+    }
+    offsets.sort_unstable();
+    let xref_at = out.len();
+    out.extend_from_slice(b"xref\n");
+    for (number, offset) in &offsets {
+        out.extend_from_slice(format!("{number} 1\n{offset:010} 00000 n \n").as_bytes());
+    }
+    let mut trailer = format!("trailer\n<</Size {}\n/Root {} 0 R", pdf.size, pdf.root);
+    if let Some(info) = pdf.info {
+        trailer.push_str(&format!("\n/Info {info} 0 R"));
+    }
+    trailer.push_str(&format!(
+        "\n/Prev {}>>\nstartxref\n{xref_at}\n%%EOF\n",
+        pdf.start_xref
+    ));
+    out.extend_from_slice(trailer.as_bytes());
+    out
+}
+
 pub fn stamp(bytes: Vec<u8>, measured: Option<&[u8]>, layout: &Layout) -> Option<Vec<u8>> {
     let styles = PageStyles::parse(layout.css);
     let pdf = PdfIndex::read(&bytes)?;
@@ -1404,10 +1513,16 @@ pub fn stamp(bytes: Vec<u8>, measured: Option<&[u8]>, layout: &Layout) -> Option
     let close = add(&mut objects, &mut next, stream_body(b"Q\n"));
     let mut opens: HashMap<String, u32> = HashMap::new();
     let mut page_updates = Vec::new();
+    let mut page_counter: i64 = 0;
 
     for (index, &page) in pages.iter().enumerate() {
         let number = index + 1;
         let name = layout.names.get(index).map_or("", String::as_str);
+        page_counter += 1;
+        if let Some(reset) = styles.page_reset(number, name) {
+            page_counter = reset;
+        }
+        let shown = page_counter.max(0) as usize;
         let sheet = styles.sheet(number, name, Side::of(number));
         let dict = pdf.dict(page)?;
         let media = value(dict, "/MediaBox")
@@ -1424,7 +1539,7 @@ pub fn stamp(bytes: Vec<u8>, measured: Option<&[u8]>, layout: &Layout) -> Option
 
         let mut content = String::new();
         let mut fonts_used: Vec<(String, u32)> = Vec::new();
-        for margin_box in styles.boxes(number, pages.len(), name) {
+        for margin_box in styles.boxes_numbered(number, shown, pages.len(), name) {
             let source = find_font(&sources, &margin_box);
             let (resource, font) = match (source, measured_index.as_ref()) {
                 (Some(source), Some(from)) => {
@@ -1478,13 +1593,8 @@ pub fn stamp(bytes: Vec<u8>, measured: Option<&[u8]>, layout: &Layout) -> Option
             } else {
                 format!("{shown} Tj")
             };
-            let flip = if font.is_some_and(|f| f.flipped) {
-                "-1"
-            } else {
-                "1"
-            };
             content.push_str(&format!(
-                "BT /{} {} Tf {} {} {} rg 1 0 0 {flip} {} {} Tm {} ET\n",
+                "BT /{} {} Tf {} {} {} rg 1 0 0 1 {} {} Tm {} ET\n",
                 resource.0,
                 pdf_number(margin_box.size),
                 pdf_number(r),
@@ -1708,6 +1818,14 @@ mod tests {
     /// A PDF the way cairo writes them: a simple font with a ToUnicode map, one content
     /// stream per page, resources by reference.
     fn sample(pages: &[&str], font_name: &str) -> Vec<u8> {
+        sample_with(pages, font_name, false)
+    }
+
+    fn sample_type3(pages: &[&str], font_name: &str) -> Vec<u8> {
+        sample_with(pages, font_name, true)
+    }
+
+    fn sample_with(pages: &[&str], font_name: &str, type3: bool) -> Vec<u8> {
         // Codes 1.. stand for these letters, in order.
         let alphabet: Vec<char> = "LCMKQ0123456789 ThecapCrOn\"Slt".chars().collect();
         let encode = |text: &str| -> String {
@@ -1723,11 +1841,16 @@ mod tests {
         }
         cmap.push_str("endbfchar\nendcmap\n");
         let widths: Vec<String> = alphabet.iter().map(|_| "500".to_string()).collect();
+        let font = if type3 {
+            format!("<</Type /Font /Subtype /Type3 /FontMatrix [.00048828125 0 0 -.00048828125 0 0] /BaseFont /ABCDEF+{font_name} /FirstChar 1 /LastChar {} /Widths [{}] /ToUnicode 3 0 R>>", alphabet.len(), widths.join(" "))
+        } else {
+            format!("<</Type /Font /Subtype /TrueType /BaseFont /ABCDEF+{font_name} /FirstChar 1 /LastChar {} /Widths [{}] /ToUnicode 3 0 R>>", alphabet.len(), widths.join(" "))
+        };
         let mut objects: Vec<String> = vec![
             String::new(), // 1: catalog, filled below
             String::new(), // 2: pages
             format!("<</Length {}>>\nstream\n{cmap}\nendstream", cmap.len() + 1),
-            format!("<</Type /Font /Subtype /TrueType /BaseFont /ABCDEF+{font_name} /FirstChar 1 /LastChar {} /Widths [{}] /ToUnicode 3 0 R>>", alphabet.len(), widths.join(" ")),
+            font,
             "<</Font <</f-0-0 4 0 R>>>>".to_string(),
         ];
         let mut kids = Vec::new();
@@ -1861,6 +1984,69 @@ mod tests {
                 .len(),
             3
         );
+    }
+
+    #[test]
+    fn a_title_page_can_be_left_unnumbered_and_restart_script_numbering() {
+        let css = "@page { size: 8.5in 11in; margin: 1in; @top-right { content: counter(page); font-family: 'Courier Prime'; font-size: 12pt; } }\n@page title-page { counter-reset: page 0; @top-right { content: none; } }";
+        let printed = sample(&["The cap", "The cap", "The cap"], "CourierPrime-Regular");
+        let measured = sample(&["0123456789"], "CourierPrime-Regular");
+        let names = vec!["title-page".to_string(), String::new(), String::new()];
+        let layout = Layout {
+            css,
+            names: &names,
+            printed: PageStyles::parse(css).sheet(1, "", Side::Right),
+        };
+        let stamped = stamp(printed, Some(&measured), &layout).unwrap();
+        let index = PdfIndex::read(&stamped).unwrap();
+        let pages = page_objects(&index).unwrap();
+        let text = |i: usize| {
+            page_text(&index, pages[i])
+                .chars()
+                .filter(|c| !c.is_whitespace())
+                .collect::<String>()
+        };
+        assert_eq!(text(0), "Thecap");
+        assert_eq!(text(1), "Thecap1");
+        assert_eq!(text(2), "Thecap2");
+    }
+
+    #[test]
+    fn type3_margin_boxes_are_upright() {
+        let cases = [
+            (
+                "@page { size: 8.5in 11in; margin: 1in; @top-right { content: counter(page); font-family: 'Courier Prime'; font-size: 12pt; } }",
+                "CourierPrime-Regular",
+            ),
+            (
+                "@page { size: 6in 9in; margin: 1in; @bottom-right { content: counter(page); font-family: 'Source Serif 4'; font-size: 9pt; } }",
+                "SourceSerif4-Regular",
+            ),
+        ];
+        for (css, font_name) in cases {
+            let printed = sample_type3(&["The cap"], font_name);
+            let measured = sample_type3(&["0123456789"], font_name);
+            let layout = Layout {
+                css,
+                names: &[],
+                printed: PageStyles::parse(css).sheet(1, "", Side::Right),
+            };
+            let stamped = stamp(printed, Some(&measured), &layout).unwrap();
+            let index = PdfIndex::read(&stamped).unwrap();
+            let pages = page_objects(&index).unwrap();
+            let contents = references(value(index.dict(pages[0]).unwrap(), "/Contents").unwrap());
+            let content =
+                String::from_utf8_lossy(&index.stream(*contents.last().unwrap()).unwrap())
+                    .to_string();
+            assert!(
+                content.contains(" 1 0 0 1 "),
+                "page number is upright: {content}"
+            );
+            assert!(
+                !content.contains("1 0 0 -1"),
+                "page number is not flipped: {content}"
+            );
+        }
     }
 
     #[test]

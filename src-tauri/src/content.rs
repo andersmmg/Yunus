@@ -161,6 +161,7 @@ fn is_block(node_type: &str) -> bool {
         node_type,
         "paragraph"
             | "heading"
+            | "screenplayLine"
             | "codeBlock"
             | "tableCell"
             | "tableHeader"
@@ -421,6 +422,30 @@ mod tests {
         assert_eq!(e.word_count, 4);
         assert_eq!(e.text, "One two three.\nThe gate\nAria at dawn\nFour.");
         assert!(e.links.contains_key("silver gate"));
+    }
+
+    #[test]
+    fn screenplay_lines_produce_text_words_links_and_mentions() {
+        let doc = json!({
+            "type": "doc",
+            "content": [
+                { "type": "screenplayLine", "attrs": { "kind": "sceneHeading" }, "content": [{ "type": "text", "text": "INT. THE SILVER GATE" }] },
+                { "type": "screenplayLine", "attrs": { "kind": "action" }, "content": [
+                    { "type": "text", "text": "ARIA waits. " },
+                    { "type": "text", "text": "Aria Vale", "marks": [{ "type": "wikiLink", "attrs": { "target": "Aria Vale" } }] },
+                    { "type": "text", "text": " watches the gate.", "marks": [{ "type": "comment", "attrs": { "id": "c1" } }] }
+                ] },
+                { "type": "screenplayLine", "attrs": { "kind": "dialogue" }, "content": [{ "type": "text", "text": "We leave at dawn." }] }
+            ]
+        });
+        let e = extract(&doc);
+        assert_eq!(e.word_count, 15);
+        assert_eq!(
+            e.text,
+            "INT. THE SILVER GATE\nARIA waits. Aria Vale watches the gate.\nWe leave at dawn."
+        );
+        assert_eq!(e.links.get("aria vale").unwrap(), "Aria Vale");
+        assert!(e.comments.contains("c1"));
     }
 
     #[test]

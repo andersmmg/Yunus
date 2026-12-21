@@ -12,6 +12,7 @@ import {
   EMPTY_INDEX,
   ancestorsOf,
   applyMove,
+  childrenOf,
   displayTitle,
   indexTree,
   isInside,
@@ -43,13 +44,19 @@ import { useNav, type WriteMode } from "../state/nav";
 import { useProject } from "../state/project";
 import type { PaneId } from "../state/tabs";
 import { promptNewBook } from "./NewBookDialog";
+import { createBook, loadBookFormat, rememberBookFormat, type BookFormat } from "./bookFormat";
+import { useSettings } from "../state/settings";
+import { firstSceneHeading, sceneNameFromHeading } from "../screenplay/sceneTitle";
+import { splitScreenplayAtHeadings } from "../screenplay/splitHeadings";
 
 export interface UndoEntry {
-  /** `node` and `book` come back from the trash. `split` joins `original` and `id` again. */
+  /** `node` and `book` come back from the trash. `split` joins its parts back together. */
   kind: "node" | "book" | "split";
   id: string;
   label: string;
   original?: string;
+  /** Every scene a split created, in the order they come after `original`. */
+  ids?: string[];
 }
 
 const DETAILS_KEY = "lorebook.write.detailsOpen";
@@ -105,10 +112,17 @@ interface LiveCounts {
   sceneId: string | null;
   words: number;
   selected: number;
+  /** Estimated screenplay pages of the scene being edited. Zero for prose. */
+  pages: number;
 }
 
 /** Counts for the scene being edited. Separate so that a change re-renders very little. */
-export const useLive = create<LiveCounts>(() => ({ sceneId: null, words: 0, selected: 0 }));
+export const useLive = create<LiveCounts>(() => ({
+  sceneId: null,
+  words: 0,
+  selected: 0,
+  pages: 0,
+}));
 
 // ---------------------------------------------------------------------------
 // Edits in progress
@@ -122,6 +136,8 @@ const liveWords = new Map<string, number>();
 const knownUpdates = new Map<string, string>();
 const writesInFlight = new Map<string, number>();
 const dirtyScenes = new Set<string>();
+/** Whether a scene name still follows its first scene heading. */
+const autoTitles = new Map<string, boolean>();
 /** Writes that must finish before a scene is read again. */
 const flushes = new Map<string, Promise<unknown>>();
 
@@ -144,6 +160,7 @@ function reindex() {
 function overlayFields(patch: api.NodePatch): Partial<NodeMeta> {
   const fields: Partial<NodeMeta> = {};
   if (patch.title !== undefined) fields.title = patch.title;
+  if (patch.titleAuto !== undefined) fields.titleAuto = patch.titleAuto;
   if (patch.status !== undefined) fields.status = patch.status;
   if (patch.synopsis !== undefined) fields.synopsis = patch.synopsis;
   if (patch.targetWords !== undefined) fields.targetWords = patch.targetWords;
@@ -196,6 +213,8 @@ export async function writeNode(
   try {
     const meta = await api.nodes.update(id, patch);
     noteChange();
+    if (patch.titleAuto !== undefined) autoTitles.set(id, patch.titleAuto);
+    else if (patch.title !== undefined) autoTitles.set(id, false);
     knownUpdates.set(id, meta.updatedAt);
     settleOverlay(id, overlayFields(patch));
     useWrite.setState((s) => {
@@ -223,11 +242,51 @@ export function markSceneDirty(id: string) {
 let ownContentWrites = 0;
 let seenContentVersion: number | null = null;
 
-export async function saveSceneContent(id: string, content: PmNode): Promise<void> {
+function defaultSceneTitle(title: string): boolean {
+  return /^(?:Scene|Szene|Escena|Scène)\s+\d+$/.test(title.trim());
+}
+
+function isAutoTitledScene(node: NodeMeta): boolean {
+  const known = autoTitles.get(node.id);
+  if (known !== undefined) return known;
+  if (typeof node.titleAuto === "boolean") return node.titleAuto;
+  return node.title === "" || defaultSceneTitle(node.title);
+}
+
+async function isScreenplayBook(bookId: string): Promise<boolean> {
+  try {
+    const format = await loadBookFormat(bookId);
+    rememberBookFormat(bookId, format);
+    return format === "screenplay";
+  } catch {
+    return false;
+  }
+}
+
+export async function saveSceneContent(
+  id: string,
+  content: PmNode,
+  options: { screenplay?: boolean } = {},
+): Promise<void> {
   dirtyScenes.delete(id);
   ownContentWrites += 1;
   try {
-    await writeNode(id, { content });
+    const state = useWrite.getState();
+    const node = state.index.byId.get(id) ?? state.base.find((item) => item.id === id);
+    let patch: api.NodePatch = { content };
+    if (node?.kind === "scene") {
+      const settings = useSettings.getState().settings.screenplay;
+      const screenplay = options.screenplay ?? (await isScreenplayBook(node.bookId));
+      if (screenplay && settings.autoNameScenes && isAutoTitledScene(node)) {
+        const heading = firstSceneHeading(content);
+        const title = heading ? sceneNameFromHeading(heading, settings.includeIntExt) : null;
+        if (title && title !== node.title) {
+          patch = { content, title, titleAuto: true };
+          showPatch(id, { title, titleAuto: true });
+        }
+      }
+    }
+    await writeNode(id, patch);
   } catch (e) {
     // Nothing was announced. What is on screen is still newer than what is stored.
     ownContentWrites = Math.max(0, ownContentWrites - 1);
@@ -287,7 +346,7 @@ export async function loadScene(id: string) {
   return api.nodes.get(id);
 }
 
-export function setLiveCounts(sceneId: string, words: number, selected: number) {
+export function setLiveCounts(sceneId: string, words: number, selected: number, pages = 0) {
   const live = useLive.getState();
   if (live.sceneId !== sceneId || live.words !== words) {
     if (liveWords.get(sceneId) !== words) {
@@ -295,15 +354,20 @@ export function setLiveCounts(sceneId: string, words: number, selected: number) 
       reindex();
     }
   }
-  if (live.sceneId !== sceneId || live.words !== words || live.selected !== selected) {
-    useLive.setState({ sceneId, words, selected });
+  if (
+    live.sceneId !== sceneId ||
+    live.words !== words ||
+    live.selected !== selected ||
+    live.pages !== pages
+  ) {
+    useLive.setState({ sceneId, words, selected, pages });
   }
 }
 
 export function clearLiveCounts(sceneId: string) {
   liveWords.delete(sceneId);
   if (useLive.getState().sceneId === sceneId)
-    useLive.setState({ sceneId: null, words: 0, selected: 0 });
+    useLive.setState({ sceneId: null, words: 0, selected: 0, pages: 0 });
 }
 
 // ---------------------------------------------------------------------------
@@ -347,6 +411,7 @@ export function resetForNewProject() {
   ownContentWrites = 0;
   overlays.clear();
   liveWords.clear();
+  autoTitles.clear();
   knownUpdates.clear();
   writesInFlight.clear();
   dirtyScenes.clear();
@@ -361,7 +426,7 @@ export function resetForNewProject() {
     stats: null,
     undo: null,
   });
-  useLive.setState({ sceneId: null, words: 0, selected: 0 });
+  useLive.setState({ sceneId: null, words: 0, selected: 0, pages: 0 });
 }
 
 // ---------------------------------------------------------------------------
@@ -404,8 +469,14 @@ async function runSync(): Promise<void> {
       const changedBook = bookId !== current || useWrite.getState().stats === null;
       syncAgain = false;
       useWrite.setState({ books, bookId, base, index: withOverlays(base), ready: true });
-      if (changedBook) void refreshStats();
-      else refreshStatsSoon();
+      if (changedBook) {
+        void refreshStats();
+        if (bookId)
+          void loadBookFormat(bookId).then(
+            (format) => rememberBookFormat(bookId, format),
+            () => undefined,
+          );
+      } else refreshStatsSoon();
     }
   } while (syncAgain);
 }
@@ -605,13 +676,15 @@ async function createNode(
 ): Promise<NodeMeta> {
   const { bookId, index } = useWrite.getState();
   if (!bookId) throw new Error(t("Add a book first."));
-  return api.nodes.create({
+  const node = await api.nodes.create({
     bookId,
     parentId,
     kind,
     title: nextTitle(index, kind, parentId),
     afterId,
   });
+  if (kind === "scene") autoTitles.set(node.id, true);
+  return node;
 }
 
 async function readyToEdit(): Promise<boolean> {
@@ -666,6 +739,7 @@ export async function newChapter(fromId: string | null = currentNodeId()): Promi
       kind: "scene",
       title: t("Scene {number}", { number: 1 }),
     });
+    autoTitles.set(scene.id, true);
     await syncNow();
     expandTo(scene.id);
     openScene(scene.id);
@@ -685,17 +759,17 @@ export async function newPart(): Promise<void> {
   }
 }
 
-export async function newBook(): Promise<void> {
-  const choice = await promptNewBook();
+export async function newBook(options: { format?: BookFormat } = {}): Promise<void> {
+  const choice = await promptNewBook(options);
   if (!choice) return;
   if (choice.action === "plan") {
-    await startOver(choice.title);
+    await startOver(choice.title, choice.format);
     useNav.getState().go({ view: "plan" });
     return;
   }
   try {
     await flushAllEditors();
-    const { id } = await api.books.create(choice.title);
+    const { id } = await createBook(choice.title, choice.format);
     await startOver();
     selectBook(id);
     useNav.getState().go({ view: "write", bookId: id });
@@ -733,7 +807,8 @@ export async function moveBook(id: string, by: -1 | 1): Promise<void> {
 export async function renameNode(id: string, title: string): Promise<void> {
   const clean = title.trim();
   const node = useWrite.getState().index.byId.get(id);
-  if (!clean || !node || clean === node.title) return;
+  if (!clean || !node) return;
+  if (clean === node.title && !isAutoTitledScene(node)) return;
   showPatch(id, { title: clean });
   try {
     await writeNode(id, { title: clean });
@@ -821,21 +896,102 @@ export async function splitOpenScene(): Promise<void> {
 }
 
 /**
- * Joins a split scene back together. If neither half has changed since, the text comes
- * back exactly as it was. Otherwise it is a merge, which keeps every word.
+ * Cuts the scene at its scene headings, in one step. The first heading and its content stay
+ * in the current scene, and each later heading starts a new scene right after it. A scene
+ * with fewer than two headings is left alone.
  */
-export async function undoSplit(original: string, made: string): Promise<void> {
+export async function splitSceneAtHeadings(id: string | null = currentNodeId()): Promise<void> {
+  const state = useWrite.getState();
+  const node = id ? state.index.byId.get(id) : undefined;
+  if (!node || node.kind !== "scene") return;
+  if (!(await isScreenplayBook(node.bookId))) return;
+  const controls = [...openControls.values()].filter((c) => c.id === node.id);
+  controls.forEach((c) => c.pause());
+  try {
+    await flushAllEditors();
+    if (sceneHasUnsavedWork(node.id)) throw new Error("the latest changes have not been saved yet");
+    const stored = await loadScene(node.id);
+    const parts = splitScreenplayAtHeadings(stored.content);
+    if (!parts) {
+      controls.forEach((c) => c.resume());
+      return;
+    }
+    const settings = useSettings.getState().settings.screenplay;
+    const index = useWrite.getState().index;
+    const siblings = node.parentId
+      ? childrenOf(index, node.parentId).filter((c) => c.kind === "scene").length
+      : 0;
+    const titles = parts.slice(1).map((part, at) => {
+      if (settings.autoNameScenes) {
+        const heading = firstSceneHeading(part);
+        const title = heading ? sceneNameFromHeading(heading, settings.includeIntExt) : null;
+        if (title) return title;
+      }
+      return t("Scene {number}", { number: siblings + at + 1 });
+    });
+    const made = await api.splitSceneAtHeadings(node.id, parts, titles);
+    await syncNow();
+    const ids = made.map((item) => item.id);
+    if (ids.length > 0) {
+      useWrite.setState({
+        undo: {
+          kind: "split",
+          id: ids.at(-1)!,
+          original: node.id,
+          ids,
+          label: t("Split the scene by scene headings."),
+        },
+      });
+    }
+    controls.forEach((c) => {
+      c.reload();
+      c.resume();
+    });
+  } catch (e) {
+    controls.forEach((c) => c.resume());
+    reportFailure(t("Could not split the scene"), e);
+  }
+}
+
+/**
+ * Joins a split scene back together. If neither half has changed since, the text comes
+ * back exactly as it was. A split at headings joins its chain from the end to the start.
+ */
+export async function undoSplit(original: string, made: string, ids?: string[]): Promise<void> {
   const { index, undo } = useWrite.getState();
   if (undo?.kind === "split" && undo.id === made) useWrite.setState({ undo: null });
-  if (neighborScene(index, original, 1)?.id !== made) {
-    toast(
-      t(
-        "The two halves are no longer next to each other, so the split cannot be undone here. Each half has its history.",
-      ),
-    );
-    return;
+  const chain = ids && ids.length > 0 ? [original, ...ids] : [original, made];
+  for (let at = 0; at < chain.length - 1; at += 1) {
+    if (neighborScene(index, chain[at]!, 1)?.id !== chain[at + 1]) {
+      toast(
+        t(
+          "The two halves are no longer next to each other, so the split cannot be undone here. Each half has its history.",
+        ),
+      );
+      return;
+    }
   }
-  await mergeWithNext(original, { undoingSplit: true });
+  const involved = [...openControls.values()].filter((c) => chain.includes(c.id));
+  involved.forEach((c) => c.pause());
+  try {
+    await flushAllEditors();
+    for (const id of chain) {
+      if (sceneHasUnsavedWork(id)) throw new Error("the latest changes have not been saved yet");
+    }
+    for (let at = chain.length - 2; at >= 0; at -= 1) await api.mergeScene(chain[at]!);
+    await syncNow();
+    const focused = focusedControls();
+    involved.forEach((c) => {
+      if (c.id === original) {
+        c.reload();
+        c.resume();
+      } else if (c === focused) openScene(original);
+    });
+    toast(t("The scene is whole again."), "success");
+  } catch (e) {
+    involved.forEach((c) => c.resume());
+    reportFailure(t("Could not merge the scenes"), e);
+  }
 }
 
 /** Moves the next scene onto the end of this one. The next scene goes to the trash. */
@@ -1050,7 +1206,7 @@ export async function restoreBook(id: string): Promise<void> {
 export function undoLastDelete() {
   const entry = useWrite.getState().undo;
   if (!entry) return;
-  if (entry.kind === "split") void undoSplit(entry.original ?? "", entry.id);
+  if (entry.kind === "split") void undoSplit(entry.original ?? "", entry.id, entry.ids);
   else if (entry.kind === "node") void restoreNode(entry.id);
   else void restoreBook(entry.id);
 }

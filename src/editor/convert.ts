@@ -6,6 +6,7 @@
 import MarkdownItFactory, { type MarkdownIt, type StateInline, type Token } from "markdown-it";
 
 import type { PmNode } from "../lib/types";
+import { cleanLineKind, ensureParenthetical } from "../screenplay/model";
 
 export const EMPTY_DOC: PmNode = { type: "doc", content: [{ type: "paragraph" }] };
 
@@ -252,7 +253,32 @@ function pageListLine(node: PmNode): string {
 // Plain text
 // ---------------------------------------------------------------------------
 
-const BLOCKS = new Set(["paragraph", "heading", "codeBlock", "tableRow", "horizontalRule"]);
+const BLOCKS = new Set([
+  "paragraph",
+  "heading",
+  "screenplayLine",
+  "codeBlock",
+  "tableRow",
+  "horizontalRule",
+]);
+
+function inlineRawText(nodes: PmNode[] | undefined): string {
+  return (nodes ?? [])
+    .map((node) => (node.type === "text" ? (node.text ?? "") : node.type === "hardBreak" ? "\n" : ""))
+    .join("");
+}
+
+function screenplayContent(node: PmNode): PmNode[] {
+  const content = node.content ?? [];
+  if (node.type !== "screenplayLine" || node.attrs?.kind !== "parenthetical") return content;
+  const text = inlineRawText(content);
+  if (!text || ensureParenthetical(text) === text) return content;
+  const out: PmNode[] = [];
+  if (!text.startsWith("(")) out.push({ type: "text", text: "(" });
+  out.push(...content);
+  if (!text.endsWith(")")) out.push({ type: "text", text: ")" });
+  return out;
+}
 
 /**
  * Plain text with blank lines between blocks. Wiki links keep only their label, and a
@@ -279,7 +305,8 @@ export function pmToPlainText(node: PmNode): string {
     }
     if (n.type === "text") out.push(n.text ?? "");
     else if (n.type === "hardBreak") out.push("\n");
-    n.content?.forEach((child, index) => {
+    const children = n.type === "screenplayLine" ? screenplayContent(n) : n.content;
+    children?.forEach((child, index) => {
       if (n.type === "tableRow" && index > 0) out.push("\t");
       walk(child);
     });
@@ -529,6 +556,8 @@ function blockToMarkdown(node: PmNode): string {
   switch (node.type) {
     case "paragraph":
       return escapeParagraph(inlineToMarkdown(node.content));
+    case "screenplayLine":
+      return escapeParagraph(inlineToMarkdown(screenplayContent(node)));
     case "heading":
       return `${"#".repeat(Number(node.attrs?.level ?? 1))} ${inlineToMarkdown(node.content).replace(/\s*\n\s*/g, " ")}`;
     case "blockquote":
@@ -1116,6 +1145,10 @@ function toHtml(node: PmNode, options: HtmlOptions, next: (kind: string) => numb
       return children();
     case "paragraph":
       return `<p>${inlineToHtml(node.content, options)}</p>`;
+    case "screenplayLine": {
+      const kind = cleanLineKind(node.attrs?.kind);
+      return `<p class="screenplay-line" data-screenplay-kind="${kind}">${inlineToHtml(screenplayContent(node), options)}</p>`;
+    }
     case "pageList":
       return `<p><em>${escapeHtml(pageListLine(node))}</em></p>`;
     case "canvasEmbed":

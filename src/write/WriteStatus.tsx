@@ -3,8 +3,10 @@
 import { useEffect } from "react";
 
 import { useLive, useWrite } from "./store";
+import { useBookFormat } from "./useBookFormat";
 import { t } from "../lib/i18n";
 import { formatNumber } from "../lib/text";
+import { pagesText } from "../screenplay/pages";
 import { useLocale } from "../state/language";
 import { useSettings } from "../state/settings";
 import { useUi } from "../state/ui";
@@ -17,9 +19,12 @@ export function wordsText(words: number): string {
 
 export function WriteStatus() {
   const locale = useLocale();
+  const bookId = useWrite((s) => s.bookId);
+  const format = useBookFormat(bookId);
   const sceneId = useLive((s) => s.sceneId);
   const sceneWords = useLive((s) => s.words);
   const selected = useLive((s) => s.selected);
+  const scenePages = useLive((s) => s.pages);
   const bookWords = useWrite((s) => s.index.words);
   const ready = useWrite((s) => s.ready);
   const written = useWrite((s) => s.stats?.writtenToday ?? null);
@@ -64,10 +69,16 @@ export function WriteStatus() {
     setStatusItem("write.goal", text);
   }, [written, goal, setStatusItem, locale]);
 
+  useEffect(() => {
+    const text = bookId && format === "screenplay" && sceneId ? pagesText(scenePages) : null;
+    setStatusItem("write.pages", text);
+  }, [bookId, format, sceneId, scenePages, setStatusItem, locale]);
+
   useEffect(
     () => () => {
       setStatusItem("write.words", null);
       setStatusItem("write.goal", null);
+      setStatusItem("write.pages", null);
     },
     [setStatusItem],
   );

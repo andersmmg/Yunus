@@ -149,7 +149,10 @@ export const books = {
   update: (
     id: string,
     patch: Partial<
-      Pick<Book, "title" | "subtitle" | "author" | "targetWords" | "publishing" | "coverColor">
+      Pick<
+        Book,
+        "title" | "subtitle" | "author" | "copyright" | "targetWords" | "publishing" | "coverColor"
+      >
     >,
   ) => rpc<boolean>("books.update", { id, patch }),
   remove: (id: string) => rpc<boolean>("books.delete", { id }),
@@ -171,6 +174,8 @@ export interface NodeCreate {
 export interface NodePatch {
   localOnly?: boolean;
   title?: string;
+  /** Keep following the scene heading; omitted title edits count as a manual rename. */
+  titleAuto?: boolean;
   status?: NodeStatus;
   /** An empty string clears it. */
   povPageId?: string;
@@ -197,6 +202,14 @@ export const nodes = {
   /** The ids of the pages in a scene's cast. */
   cast: (id: string) => rpc<string[]>("nodes.cast", { id }),
   setCast: (id: string, pageIds: string[]) => rpc<boolean>("nodes.setCast", { id, pageIds }),
+  /** Every character cue name used in a book's scenes. */
+  characterNames: (bookId: string) => rpc<string[]>("nodes.characterNames", { bookId }),
+  /** Parentheticals used on character cues in a book's scenes. */
+  characterParentheticals: (bookId: string) =>
+    rpc<string[]>("nodes.characterParentheticals", { bookId }),
+  /** Scene headings in the scenes before `beforeId`, in reading order. */
+  sceneHeadings: (bookId: string, beforeId?: string) =>
+    rpc<string[]>("nodes.sceneHeadings", { bookId, beforeId }),
 };
 
 export const search = {

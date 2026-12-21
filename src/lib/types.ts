@@ -91,6 +91,12 @@ export interface CoverCrop {
   y: number;
 }
 
+/** One `Key: Value` line from a Fountain title page. */
+export interface FountainTitlePageField {
+  key: string;
+  value: string;
+}
+
 /** What a book needs to be published. Everything is optional. */
 export interface BookPublishing {
   coverAssetId?: string | null;
@@ -112,6 +118,8 @@ export interface BookPublishing {
   acknowledgments?: MatterPage;
   aboutAuthor?: MatterPage;
   appendices?: AppendixSpec[];
+  /** Fountain title page keys that have no field of their own on a book. */
+  fountainTitlePage?: FountainTitlePageField[];
 }
 
 export interface Book {
@@ -119,6 +127,7 @@ export interface Book {
   title: string;
   subtitle: string;
   author: string;
+  copyright: string;
   position: number;
   targetWords: number;
   createdAt: string;
@@ -147,6 +156,8 @@ export interface NodeMeta {
   storyDate: string;
   /** Never sent to a cloud AI profile. */
   localOnly?: boolean;
+  /** A scene name that follows its first scene heading until renamed by hand. */
+  titleAuto?: boolean;
   createdAt: string;
   updatedAt: string;
   deletedAt: string | null;

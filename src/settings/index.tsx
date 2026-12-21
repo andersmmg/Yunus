@@ -15,8 +15,42 @@ import { LanguageSettings } from "./LanguageSettings";
 import { HistoryRetention } from "./HistoryRetention";
 import { RangeRow } from "./RangeRow";
 import { AppearanceSettings } from "./AppearanceSettings";
+import {
+  SCREENPLAY_KINDS,
+  cleanKind,
+  cleanScreenplayKeys,
+  defaultScreenplayKeys,
+  type ScreenplayKeyAction,
+  type ScreenplayKind,
+} from "../screenplay/model";
 
 export { ManageProjectView } from "./ManageProject";
+
+const SETTINGS_KINDS: readonly ScreenplayKind[] = [
+  "action",
+  "character",
+  "dialogue",
+  "parenthetical",
+  "transition",
+  "sceneHeading",
+];
+
+function kindLabel(kind: ScreenplayKind): string {
+  switch (kind) {
+    case "sceneHeading":
+      return t("Scene heading");
+    case "action":
+      return t("Action");
+    case "character":
+      return t("Character");
+    case "parenthetical":
+      return t("Parenthetical");
+    case "dialogue":
+      return t("Dialogue");
+    case "transition":
+      return t("Transition");
+  }
+}
 
 const tabs = () => [
   { id: "appearance", label: t("Appearance") },
@@ -31,7 +65,22 @@ const tabs = () => [
 export function WritingSettings() {
   useLocale();
   const editor = useSettings((s) => s.settings.editor);
+  const screenplay = useSettings((s) => s.settings.screenplay);
   const update = useSettings((s) => s.update);
+  const [element, setElement] = useState<ScreenplayKind>("action");
+  const keys = cleanScreenplayKeys(screenplay.keys);
+  const setKey = (action: ScreenplayKeyAction, from: ScreenplayKind, target: ScreenplayKind) => {
+    const next = cleanScreenplayKeys(screenplay.keys);
+    next[action][from] = target;
+    void update({ screenplay: { keys: next } });
+  };
+  const resetKeys = () => void update({ screenplay: { keys: defaultScreenplayKeys() } });
+  const keyRows: { action: ScreenplayKeyAction; label: string }[] = [
+    { action: "enter", label: t("Enter creates") },
+    { action: "tab", label: t("Tab creates") },
+    { action: "nextTab", label: t("Tab switches to") },
+    { action: "prevTab", label: t("Shift+Tab switches to") },
+  ];
   return (
     <section>
       <fieldset className="settings-group">
@@ -96,6 +145,109 @@ export function WritingSettings() {
             }
           />
         </label>
+      </fieldset>
+      <fieldset className="settings-group">
+        <legend className="settings-legend settings-legend-row">
+          <span>{t("Screenplays")}</span>
+          <div className="settings-legend-actions">
+            <button type="button" className="btn btn-sm" onClick={resetKeys}>
+              {t("Reset keys")}
+            </button>
+          </div>
+        </legend>
+        <label className="checkbox">
+          <input
+            type="checkbox"
+            checked={screenplay.autoContd}
+            onChange={(e) => void update({ screenplay: { autoContd: e.target.checked } })}
+          />
+          <span>{t("Auto (CONT'D)")}</span>
+        </label>
+        <span className="field-hint">
+          {t("Adds (CONT'D) when the same character speaks again.")}
+        </span>
+        <label className="checkbox">
+          <input
+            type="checkbox"
+            checked={screenplay.autoNameScenes}
+            onChange={(e) => void update({ screenplay: { autoNameScenes: e.target.checked } })}
+          />
+          <span>{t("Name scenes from the first scene heading")}</span>
+        </label>
+        <span className="field-hint">
+          {t("Names a scene from its first scene heading until you rename it.")}
+        </span>
+        <label
+          className={`checkbox settings-subsetting${screenplay.autoNameScenes ? "" : " is-disabled"}`}
+        >
+          <input
+            type="checkbox"
+            checked={screenplay.includeIntExt}
+            disabled={!screenplay.autoNameScenes}
+            onChange={(e) => void update({ screenplay: { includeIntExt: e.target.checked } })}
+          />
+          <span>{t("Include INT./EXT.")}</span>
+        </label>
+        <span className="field-hint settings-subsetting">
+          {t("Use the whole scene heading, including INT. or EXT., as the scene name.")}
+        </span>
+        <label className="checkbox">
+          <input
+            type="checkbox"
+            checked={screenplay.capitalizeSentences}
+            onChange={(e) => void update({ screenplay: { capitalizeSentences: e.target.checked } })}
+          />
+          <span>{t("Capitalize sentence starts")}</span>
+        </label>
+        <span className="field-hint">
+          {t("Capitalizes the start of dialogue lines and sentences while typing.")}
+        </span>
+        <label className="checkbox">
+          <input
+            type="checkbox"
+            checked={screenplay.useWritingFont}
+            onChange={(e) => void update({ screenplay: { useWritingFont: e.target.checked } })}
+          />
+          <span>{t("Use the writing font")}</span>
+        </label>
+        <span className="field-hint">
+          {t("Screenplay lines use your writing font instead of Courier Prime.")}
+        </span>
+        <div className="screenplay-keys">
+          <label className="screenplay-key-row screenplay-key-element">
+            <span className="field-label">{t("Element")}:</span>
+            <select
+              className="select"
+              aria-label={t("Element")}
+              value={element}
+              onChange={(e) => setElement(cleanKind(e.target.value))}
+            >
+              {SETTINGS_KINDS.map((kind) => (
+                <option key={kind} value={kind}>
+                  {kindLabel(kind)}
+                </option>
+              ))}
+            </select>
+          </label>
+          <div className="screenplay-key-divider" />
+          {keyRows.map((row) => (
+            <label key={row.action} className="screenplay-key-row">
+              <span className="field-label">{row.label}:</span>
+              <select
+                className="select"
+                aria-label={row.label}
+                value={keys[row.action][element]}
+                onChange={(e) => setKey(row.action, element, cleanKind(e.target.value))}
+              >
+                {SCREENPLAY_KINDS.map((target) => (
+                  <option key={target} value={target}>
+                    {kindLabel(target)}
+                  </option>
+                ))}
+              </select>
+            </label>
+          ))}
+        </div>
       </fieldset>
     </section>
   );

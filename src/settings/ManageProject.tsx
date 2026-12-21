@@ -31,6 +31,8 @@ import { saveProject, saveProjectAs } from "../shell/fileActions";
 import { toast } from "../shell/toasts";
 import { coverCropStyle } from "../media/coverCrop";
 import { openBookSettings } from "../write/BookSettings";
+import { ProjectFormatField } from "../write/BookFormatField";
+import { createBook } from "../write/bookFormat";
 import { promptNewBook } from "../write/NewBookDialog";
 import { useLocale } from "../state/language";
 import { useNav } from "../state/nav";
@@ -75,12 +77,12 @@ async function addBook(refresh: () => Promise<void>) {
   const choice = await promptNewBook();
   if (!choice) return;
   if (choice.action === "plan") {
-    await startOver(choice.title);
+    await startOver(choice.title, choice.format);
     useNav.getState().go({ view: "plan" });
     return;
   }
   try {
-    await api.books.create(choice.title);
+    await createBook(choice.title, choice.format);
     await startOver();
     await refresh();
     toast(t("Added “{title}”.", { title: choice.title }));
@@ -322,6 +324,7 @@ export function ManageProjectView() {
         <section className="project-panel">
           <h2 className="project-panel-title">{t("Writing")}</h2>
           <ProjectLanguageField />
+          <ProjectFormatField />
         </section>
       </div>
 

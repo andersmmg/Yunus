@@ -72,7 +72,10 @@ export interface Scoped {
 export function applyScope(all: ExportSnapshot, options: ExportOptions): Scoped {
   const wiki = options.scope === "project" || options.scope === "wiki" || options.scope === "page";
   const novel =
-    options.scope === "project" || options.scope === "book" || options.scope === "books";
+    options.scope === "project" ||
+    options.scope === "book" ||
+    options.scope === "scene" ||
+    options.scope === "books";
 
   const pages = wiki ? all.pages.filter((p) => pageWanted(p, options)) : [];
   const kept = new Set(pages.map((p) => p.id));
@@ -85,7 +88,7 @@ export function applyScope(all: ExportSnapshot, options: ExportOptions): Scoped 
 
   const books = !novel
     ? []
-    : options.scope === "book"
+    : options.scope === "book" || options.scope === "scene"
       ? all.books.filter((b) => b.id === options.bookId)
       : all.books;
   // A manuscript goes to an agent or editor as bare text, so it has none of this.
@@ -97,10 +100,11 @@ export function applyScope(all: ExportSnapshot, options: ExportOptions): Scoped 
     ? books.map((book) => ({ ...book, matter: resolveMatter(book, all) }))
     : books;
   const bookIds = new Set(books.map((b) => b.id));
-  const nodes = keepNodes(
-    all.nodes.filter((n) => bookIds.has(n.bookId)),
-    options.scenes,
-  );
+  const inBooks = all.nodes.filter((n) => bookIds.has(n.bookId));
+  const nodes =
+    options.scope === "scene"
+      ? inBooks.filter((n) => n.id === options.sceneId)
+      : keepNodes(inBooks, options.scenes);
   const nodeIds = new Set(nodes.map((n) => n.id));
 
   const maps = wiki && options.scope !== "page" ? all.maps : [];

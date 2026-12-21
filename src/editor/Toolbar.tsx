@@ -9,6 +9,8 @@ import { promptText } from "../shell/dialogs";
 import { ICONS } from "./figure/icons";
 import { t } from "../lib/i18n";
 import { useLocale } from "../state/language";
+import { screenplayKindAt, setScreenplayKind } from "../screenplay/extension";
+import { cleanKind, SCREENPLAY_KINDS, type ScreenplayKind } from "../screenplay/model";
 
 function Icon({ svg }: { svg: string }) {
   return <span className="tool-icon" dangerouslySetInnerHTML={{ __html: svg }} />;
@@ -39,6 +41,23 @@ function ToolButton(props: {
   );
 }
 
+function kindLabel(kind: ScreenplayKind): string {
+  switch (kind) {
+    case "sceneHeading":
+      return t("Scene heading");
+    case "action":
+      return t("Action");
+    case "character":
+      return t("Character");
+    case "parenthetical":
+      return t("Parenthetical");
+    case "dialogue":
+      return t("Dialogue");
+    case "transition":
+      return t("Transition");
+  }
+}
+
 async function setLink(editor: Editor) {
   const current = String(editor.getAttributes("link").href ?? "");
   const href = await promptText({
@@ -60,7 +79,7 @@ export function Toolbar({
   variant,
 }: {
   editor: Editor;
-  variant?: "article" | "manuscript";
+  variant?: "article" | "manuscript" | "screenplay";
 }) {
   const s = useEditorState({
     editor,
@@ -77,6 +96,7 @@ export function Toolbar({
       link: e.isActive("link"),
       canUndo: e.can().undo(),
       canRedo: e.can().redo(),
+      kind: screenplayKindAt(e.state),
     }),
   });
   useLocale();
@@ -124,38 +144,43 @@ export function Toolbar({
         active={s.strike}
         onClick={() => chain().toggleStrike().run()}
       />
+      {variant !== "screenplay" && (
+        <>
+          <span className="toolbar-sep" />
+          <ToolButton
+            label="H2"
+            title={t("Section heading")}
+            active={s.h2}
+            onClick={() => chain().toggleHeading({ level: 2 }).run()}
+          />
+          <ToolButton
+            label="H3"
+            title={t("Subsection heading")}
+            active={s.h3}
+            onClick={() => chain().toggleHeading({ level: 3 }).run()}
+          />
+          <span className="toolbar-sep" />
+          <ToolButton
+            label="•"
+            title={t("Bulleted list")}
+            active={s.bullet}
+            onClick={() => chain().toggleBulletList().run()}
+          />
+          <ToolButton
+            label="1."
+            title={t("Numbered list")}
+            active={s.ordered}
+            onClick={() => chain().toggleOrderedList().run()}
+          />
+          <ToolButton
+            label="❝"
+            title={t("Quote")}
+            active={s.quote}
+            onClick={() => chain().toggleBlockquote().run()}
+          />
+        </>
+      )}
       <span className="toolbar-sep" />
-      <ToolButton
-        label="H2"
-        title={t("Section heading")}
-        active={s.h2}
-        onClick={() => chain().toggleHeading({ level: 2 }).run()}
-      />
-      <ToolButton
-        label="H3"
-        title={t("Subsection heading")}
-        active={s.h3}
-        onClick={() => chain().toggleHeading({ level: 3 }).run()}
-      />
-      <span className="toolbar-sep" />
-      <ToolButton
-        label="•"
-        title={t("Bulleted list")}
-        active={s.bullet}
-        onClick={() => chain().toggleBulletList().run()}
-      />
-      <ToolButton
-        label="1."
-        title={t("Numbered list")}
-        active={s.ordered}
-        onClick={() => chain().toggleOrderedList().run()}
-      />
-      <ToolButton
-        label="❝"
-        title={t("Quote")}
-        active={s.quote}
-        onClick={() => chain().toggleBlockquote().run()}
-      />
       <ToolButton
         label={<Icon svg={ICONS.link} />}
         title={t("Web link")}
@@ -182,22 +207,44 @@ export function Toolbar({
           />
         </>
       )}
-      <span className="toolbar-sep" />
-      <ToolButton
-        label={<Icon svg={ICONS.picture} />}
-        title={t("Insert picture")}
-        onClick={() => void runCommand("insert.picture")}
-      />
-      <ToolButton
-        label={<Icon svg={ICONS.video} />}
-        title={t("Insert video")}
-        onClick={() => void runCommand("insert.video")}
-      />
-      <ToolButton
-        label={<Icon svg={ICONS.table} />}
-        title={t("Insert table")}
-        onClick={() => void runCommand("insert.table")}
-      />
+      {variant !== "screenplay" && (
+        <>
+          <span className="toolbar-sep" />
+          <ToolButton
+            label={<Icon svg={ICONS.picture} />}
+            title={t("Insert picture")}
+            onClick={() => void runCommand("insert.picture")}
+          />
+          <ToolButton
+            label={<Icon svg={ICONS.video} />}
+            title={t("Insert video")}
+            onClick={() => void runCommand("insert.video")}
+          />
+          <ToolButton
+            label={<Icon svg={ICONS.table} />}
+            title={t("Insert table")}
+            onClick={() => void runCommand("insert.table")}
+          />
+        </>
+      )}
+      {variant === "screenplay" && (
+        <>
+          <span className="toolbar-sep" />
+          <select
+            className="select screenplay-kind-select"
+            aria-label={t("Line type")}
+            title={t("Line type")}
+            value={s.kind}
+            onChange={(e) => setScreenplayKind(editor, cleanKind(e.target.value))}
+          >
+            {SCREENPLAY_KINDS.map((kind) => (
+              <option key={kind} value={kind}>
+                {kindLabel(kind)}
+              </option>
+            ))}
+          </select>
+        </>
+      )}
     </div>
   );
 }

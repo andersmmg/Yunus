@@ -13,11 +13,12 @@ import {
   type MarkdownFile,
   type MarkdownOptions,
 } from "./markdownFiles";
+import { normalizeFountain, type FountainImportOptions } from "./fountain";
 import { decodeText, normalizeText, type TextOptions } from "./text";
 import type { Normalized } from "./types";
 import { unpacksTooLarge } from "./zipLimits";
 
-export type SourceKind = "lorebook" | "markdown" | "docx" | "text" | "folder";
+export type SourceKind = "lorebook" | "markdown" | "docx" | "text" | "fountain" | "folder";
 
 export interface Source {
   kind: SourceKind;
@@ -26,6 +27,8 @@ export interface Source {
   name: string;
   /** More than one file picked: only Markdown files can go together. */
   paths?: string[];
+  /** Fountain text pasted into the import screen. */
+  text?: string;
 }
 
 export function sourceKindOf(path: string): SourceKind | null {
@@ -42,6 +45,8 @@ export function sourceKindOf(path: string): SourceKind | null {
     case "txt":
     case "text":
       return "text";
+    case "fountain":
+      return "fountain";
     default:
       return null;
   }
@@ -128,6 +133,7 @@ export interface ReadOptions {
   markdown: MarkdownOptions;
   docx: Omit<DocxOptions, "fallbackTitle">;
   text: Omit<TextOptions, "title">;
+  fountain: FountainImportOptions;
   onProgress: (text: string) => void;
 }
 
@@ -194,6 +200,17 @@ export async function readSource(source: Source, options: ReadOptions): Promise<
     case "text": {
       const text = await readAsText(source.path);
       return normalizeText(text, { ...options.text, title: titleFromPath(source.path) });
+    }
+    case "fountain": {
+      const text = source.text ?? (await readAsText(source.path));
+      options.onProgress(t("Converting…"));
+      await breathe();
+      return normalizeFountain(text, {
+        ...options.fountain,
+        title:
+          options.fountain.title?.trim() ||
+          (source.path ? titleFromPath(source.path) : t("Untitled screenplay")),
+      });
     }
   }
 }

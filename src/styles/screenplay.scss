@@ -1,0 +1,162 @@
+.write-page.is-screenplay {
+  flex: none;
+  width: calc(8.5in * var(--content-scale));
+  max-width: none;
+  min-width: calc(8.5in * var(--content-scale));
+  min-height: calc(11in * var(--content-scale));
+  padding: calc(1in * var(--content-scale));
+  font-family: "Courier Prime", "Courier New", monospace;
+  font-size: calc(16px * var(--content-scale));
+  line-height: 1;
+  background: var(--bg);
+  box-shadow: 0 0 0 1px var(--border);
+}
+
+.write-page.is-screenplay .prose {
+  font-family: "Courier Prime", "Courier New", monospace;
+  font-size: 1em;
+  line-height: 1.25;
+  color: var(--text);
+  counter-reset: none;
+}
+
+.write-page.is-screenplay.is-writing-font,
+.write-page.is-screenplay.is-writing-font .prose {
+  font-family: var(--writing-font, var(--font-prose));
+}
+
+.scene-layout.is-screenplay .write-scroll,
+.write-scroll.is-screenplay {
+  overflow-x: auto;
+}
+
+.write-scroll.is-typewriter .write-page.is-screenplay {
+  padding-top: calc(1in * var(--content-scale));
+  padding-bottom: calc(1in * var(--content-scale));
+}
+
+.write-page.is-screenplay .prose-screenplay > p {
+  margin: 0 0 0.75em;
+  padding: 0;
+  text-indent: 0;
+  line-height: 1.25;
+  color: var(--text);
+}
+
+.write-page.is-screenplay .prose-screenplay > .screenplay-line[data-screenplay-spaced="false"] {
+  margin-bottom: 0;
+}
+
+.write-page.is-screenplay .prose-screenplay > .screenplay-line[data-screenplay-kind="sceneHeading"],
+.write-page.is-screenplay .prose-screenplay > .screenplay-line[data-screenplay-kind="action"] {
+  margin-left: 0;
+  margin-right: 0;
+  text-align: left;
+}
+
+.write-page.is-screenplay .prose-screenplay > .screenplay-line[data-screenplay-kind="centered"] {
+  margin-left: 0;
+  margin-right: 0;
+  text-align: center;
+}
+
+.write-page.is-screenplay .prose-screenplay > .screenplay-line[data-screenplay-kind="character"] {
+  margin-left: 27ch;
+}
+
+.write-page.is-screenplay
+  .prose-screenplay
+  > .screenplay-line[data-screenplay-kind="parenthetical"] {
+  margin-left: 21ch;
+  width: 25ch;
+  max-width: calc(100% - 21ch);
+}
+
+.write-page.is-screenplay .prose-screenplay > .screenplay-line[data-screenplay-kind="dialogue"] {
+  margin-left: 15ch;
+  width: 35ch;
+  max-width: calc(100% - 15ch);
+}
+
+.write-page.is-screenplay .prose-screenplay > .screenplay-line[data-screenplay-kind="transition"] {
+  margin-left: 0;
+  margin-right: 0;
+  text-align: right;
+}
+
+.write-page.is-screenplay.is-writing-font
+  .prose-screenplay
+  > .screenplay-line[data-screenplay-kind="character"] {
+  margin-left: 16.2em;
+}
+
+.write-page.is-screenplay.is-writing-font
+  .prose-screenplay
+  > .screenplay-line[data-screenplay-kind="parenthetical"] {
+  margin-left: 12.6em;
+  width: 15em;
+  max-width: calc(100% - 12.6em);
+}
+
+.write-page.is-screenplay.is-writing-font
+  .prose-screenplay
+  > .screenplay-line[data-screenplay-kind="dialogue"] {
+  margin-left: 9em;
+  width: 21em;
+  max-width: calc(100% - 9em);
+}
+
+.write-page.is-screenplay .prose-screenplay {
+  position: relative;
+}
+
+.write-page.is-screenplay .prose-screenplay > .screenplay-line.screenplay-page-break::before {
+  content: "";
+  position: absolute;
+  inset-inline: 0;
+  top: -0.375em;
+  border-top: 1px dashed var(--border-strong);
+  opacity: 0.55;
+  pointer-events: none;
+}
+
+.write-page.is-screenplay .prose-screenplay > .screenplay-line.screenplay-page-break::after {
+  content: attr(data-screenplay-page);
+  position: absolute;
+  inset-inline-end: 0;
+  top: -1.25em;
+  font-family: var(--font-ui);
+  font-size: 0.625em;
+  line-height: 1;
+  color: var(--text-muted);
+  opacity: 0.75;
+  pointer-events: none;
+}
+
+.read-page.is-screenplay .prose-screenplay > .screenplay-line[data-screenplay-kind="centered"] {
+  text-align: center;
+}
+.read-page.is-screenplay .prose-screenplay > .screenplay-line[data-screenplay-kind="sceneHeading"],
+.read-page.is-screenplay .prose-screenplay > .screenplay-line[data-screenplay-kind="character"],
+.read-page.is-screenplay .prose-screenplay > .screenplay-line[data-screenplay-kind="transition"] {
+  text-transform: uppercase;
+}
+
+.write-page.is-screenplay .toolbar {
+  font-size: 0.875rem;
+  font-family: var(--font-chrome);
+}
+
+.write-page.is-screenplay .toolbar .screenplay-kind-select {
+  height: 1.75rem;
+  max-width: 100%;
+  padding: 0 1.75rem 0 0.5rem;
+  border-radius: var(--radius-lg);
+  background-position: calc(100% - 0.5rem) center;
+  background-size: 0.875rem 0.875rem;
+}
+
+.write-page.is-screenplay .scene-nav {
+  font-family: var(--font-ui);
+  font-size: 0.875rem;
+}

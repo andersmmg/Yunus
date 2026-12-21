@@ -54,7 +54,7 @@ fn build(conn: &Connection) -> AppResult<Value> {
     )? {
         let book: Value = conn.query_row(
             "SELECT id, title, subtitle, author, position, target_words, created_at, updated_at,
-                    publishing
+                    publishing, copyright
              FROM books WHERE id = ?1",
             [&book_id],
             |r| {
@@ -69,6 +69,7 @@ fn build(conn: &Connection) -> AppResult<Value> {
                     "updatedAt": r.get::<_, String>(7)?,
                     "publishing": serde_json::from_str::<Value>(&r.get::<_, String>(8)?)
                         .unwrap_or_else(|_| json!({})),
+                    "copyright": r.get::<_, String>(9)?,
                 }))
             },
         )?;

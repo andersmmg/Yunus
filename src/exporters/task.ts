@@ -54,6 +54,8 @@ async function exporterFor(format: FormatId): Promise<Exporter> {
       return (await import("./novel/text")).exportNovelMarkdown;
     case "novel-text":
       return (await import("./novel/text")).exportNovelText;
+    case "fountain":
+      return (await import("./novel/fountain")).exportFountain;
     default:
       throw new Error(`${format} is not made here.`);
   }
@@ -79,9 +81,14 @@ export async function runTask(
       warn: (message) => post({ type: "warning", message }),
     };
     if (formatById(request.format).engine === "print") {
-      const { buildNovelPrintDocument, buildWikiPrintDocument } = await import("./print/document");
+      const { buildNovelPrintDocument, buildScreenplayPrintDocument, buildWikiPrintDocument } =
+        await import("./print/document");
       const build =
-        request.format === "wiki-pdf" ? buildWikiPrintDocument : buildNovelPrintDocument;
+        request.format === "wiki-pdf"
+          ? buildWikiPrintDocument
+          : request.format === "screenplay-pdf"
+            ? buildScreenplayPrintDocument
+            : buildNovelPrintDocument;
       post({ type: "print", document: build(input) });
       return;
     }

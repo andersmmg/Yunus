@@ -3,8 +3,8 @@ import { describe, expect, it } from "vitest";
 import type { TitleEntry } from "../lib/types";
 import { NameMatcher, matcherFor } from "./nameMatcher";
 
-function entry(title: string, aliases: string[] = []): TitleEntry {
-  return { id: title, title, pageType: "article", status: "draft", summary: "", aliases };
+function entry(title: string, aliases: string[] = [], pageType = "article"): TitleEntry {
+  return { id: title, title, pageType, status: "draft", summary: "", aliases };
 }
 
 function found(matcher: NameMatcher, text: string) {
@@ -119,6 +119,25 @@ describe("NameMatcher", () => {
     expect(found(matcher, "will WILL Will")).toEqual([["Will", "Will"]]);
   });
 
+  it("matches uppercase character cues in screenplay mode", () => {
+    const matcher = new NameMatcher(
+      [
+        entry("Maya Vale", ["Aria"], "character"),
+        entry("Maya", [], "character"),
+        entry("Silver Keep", [], "place"),
+      ],
+      true,
+    );
+    expect(found(matcher, "MAYA (V.O.)")).toEqual([
+      ["MAYA", "Maya"],
+    ]);
+    expect(found(matcher, "ARIA enters.")).toEqual([["ARIA", "Maya Vale"]]);
+    expect(found(matcher, "MAYA VALE watches.")).toEqual([["MAYA VALE", "Maya Vale"]]);
+    expect(found(matcher, "Maya sleeps.")).toEqual([["Maya", "Maya"]]);
+    // Places are not made uppercase, so a scene heading stays quiet.
+    expect(found(matcher, "INT. SILVER KEEP")).toEqual([]);
+  });
+
   it("finds nothing with no names or no text", () => {
     expect(new NameMatcher([]).find("anything")).toEqual([]);
     expect(new NameMatcher([entry("Aria")]).find("")).toEqual([]);
@@ -158,5 +177,14 @@ describe("matcherFor", () => {
     const edited = [{ ...entry("Aria", ["Vale"]), summary: "New summary" }];
     expect(matcherFor(edited)).toBe(matcher);
     expect(matcherFor([entry("Aria", ["Valley"])])).not.toBe(matcher);
+  });
+
+  it("keeps screenplay matching separate", () => {
+    const entries = [entry("Maya", [], "character")];
+    const prose = matcherFor(entries);
+    const screenplay = matcherFor(entries, true);
+    expect(screenplay).not.toBe(prose);
+    expect(found(screenplay, "MAYA")).toEqual([["MAYA", "Maya"]]);
+    expect(found(prose, "MAYA")).toEqual([]);
   });
 });

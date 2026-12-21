@@ -15,13 +15,15 @@ const MIGRATIONS: &[&str] = &[
     include_str!("../migrations/003_canvases.sql"),
     include_str!("../migrations/004_message_versions.sql"),
     include_str!("../migrations/005_book_cover.sql"),
+    include_str!("../migrations/006_scene_auto_title.sql"),
+    include_str!("../migrations/007_book_copyright.sql"),
 ];
 
 /// The oldest Yunus that can read what this version writes. Every project stores it in
 /// `meta` as `min_reader_version`, and an older version refuses the file. Raise it in a release
 /// that stores anything an older version would misread: see "Upgrades" in docs/ARCHITECTURE.md.
 /// It can never be newer than this version.
-pub const MIN_READER_VERSION: &str = "0.1.0";
+pub const MIN_READER_VERSION: &str = "0.5.0";
 
 /// This version. Every project stores the last one that wrote it as `written_by_version`.
 pub const APP_VERSION: &str = env!("CARGO_PKG_VERSION");
@@ -252,14 +254,23 @@ fn version_for_people(version: &semver::Version) -> String {
 /// Refuses a file that needs a newer Yunus: its minimum reader version is newer than this
 /// version, or is not a version at all, or its schema is newer than ours.
 fn check_readable(conn: &Connection, schema: i64, latest: i64) -> AppResult<()> {
+    check_readable_against(conn, schema, latest, &this_version())
+}
+
+fn check_readable_against(
+    conn: &Connection,
+    schema: i64,
+    latest: i64,
+    ours: &semver::Version,
+) -> AppResult<()> {
     // Named only when it is newer, as a build of this same version can carry a newer schema.
     let written_by = meta_value(conn, META_WRITTEN_BY)?
         .and_then(|v| parse_version(&v))
-        .filter(|v| *v > this_version())
+        .filter(|v| *v > *ours)
         .map(|v| version_for_people(&v));
     if let Some(needed) = meta_value(conn, META_MIN_READER)? {
         match parse_version(&needed) {
-            Some(needed) if needed <= this_version() => {}
+            Some(needed) if needed <= *ours => {}
             Some(needed) => {
                 return Err(AppError::too_new(
                     written_by.as_deref(),

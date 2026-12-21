@@ -118,6 +118,7 @@ export function buildLorebookFile(input: ExportInput, render: (doc: PmNode) => F
       title: book.title,
       subtitle: book.subtitle,
       author: book.author,
+      copyright: book.copyright ?? "",
       targetWords: book.targetWords,
       createdAt: book.createdAt,
       updatedAt: book.updatedAt,

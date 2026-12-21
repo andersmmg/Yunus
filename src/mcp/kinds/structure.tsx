@@ -15,6 +15,7 @@ import type { Book, NodeMeta, NodeStatus } from "../../lib/types";
 import { documentExtensions } from "../../editor/schema";
 import { useLocale } from "../../state/language";
 import { compareTexts } from "../../wiki/diff";
+import { createBook } from "../../write/bookFormat";
 import {
   loadBookVoice,
   saveBookVoice,
@@ -263,7 +264,7 @@ export const bookCreateKind = defineKind<BookCreatePayload>({
       const { style, ...fields } = p.payload.changes;
       const styleId = style === undefined ? undefined : styleIdFor(style);
       if (styleId === undefined && style !== undefined) return unknownStyle(style);
-      const { id } = await api.books.create(p.payload.title);
+      const { id } = await createBook(p.payload.title);
       await writeBook(id, fields, styleId);
       const made = await readBook(id);
       const undo: BookCreateUndo = { id, updatedAt: made.book?.updatedAt ?? "" };

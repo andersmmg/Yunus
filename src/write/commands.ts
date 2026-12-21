@@ -15,11 +15,13 @@ import {
   resetForNewProject,
   setDetailsOpen,
   splitOpenScene,
+  splitSceneAtHeadings,
   stepScene,
   useWrite,
 } from "./store";
 import { switchMode, toggleFocusMode } from "./WriteView";
 import { registerCommands } from "../shell/commands";
+import { knownBookFormat } from "./bookFormat";
 import { toast } from "../shell/toasts";
 import { subscribeLocale, t } from "../lib/i18n";
 import { areaOf, useNav, type WriteMode } from "../state/nav";
@@ -29,6 +31,8 @@ import { useUi } from "../state/ui";
 
 const hasProject = () => useProject.getState().status.open;
 const inWrite = () => hasProject() && areaOf(useNav.getState().route) === "write";
+const inScreenplay = () =>
+  inWrite() && knownBookFormat(useWrite.getState().bookId) === "screenplay";
 
 const bookIndex = () => {
   const { books, bookId } = useWrite.getState();
@@ -192,11 +196,21 @@ function registerWriteCommands() {
       run: once(() => splitOpenScene()),
     },
     {
+      id: "write.splitSceneAtHeadings",
+      title: t("Split scene by scene headings"),
+      menu: "Edit",
+      order: 41,
+      when: inScreenplay,
+      hideWhenDisabled: true,
+      keywords: "write screenplay script divide cut headings scenes",
+      run: once(() => splitSceneAtHeadings()),
+    },
+    {
       id: "write.mergeScene",
       title: t("Merge with next scene"),
       shortcut: "Ctrl+Alt+M",
       menu: "Edit",
-      order: 41,
+      order: 42,
       when: inWrite,
       keywords: "write join combine scenes",
       run: once(() => {
@@ -210,7 +224,7 @@ function registerWriteCommands() {
       id: "write.sceneHistory",
       title: t("Scene history"),
       menu: "Edit",
-      order: 42,
+      order: 43,
       when: inWrite,
       keywords: "write versions revisions snapshots compare restore undo",
       run: once(() => {

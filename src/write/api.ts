@@ -21,6 +21,10 @@ export const sceneMentions = (id: string) => rpc<SceneMention[]>("nodes.mentions
 export const splitScene = (id: string, before: PmNode, after: PmNode) =>
   rpc<NodeMeta>("nodes.split", { id, before, after });
 
+/** Cuts a scene into parts at its headings. The new scenes come straight after in order. */
+export const splitSceneAtHeadings = (id: string, parts: PmNode[], titles: string[]) =>
+  rpc<NodeMeta[]>("nodes.splitHeadings", { id, parts, titles });
+
 /** Moves the next scene onto the end of this one, and puts it in the trash. */
 export const mergeScene = (id: string) => rpc<NodeMeta>("nodes.merge", { id });
 

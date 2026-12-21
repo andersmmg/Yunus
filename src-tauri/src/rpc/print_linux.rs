@@ -23,13 +23,18 @@ pub fn print(
             return;
         }
     };
-    let paper = gtk::PaperSize::new_custom(
-        "yunus",
-        "Yunus",
-        sheet.width,
-        sheet.height,
-        gtk::Unit::Points,
-    );
+    let is_a4 = (sheet.width - 595.28).abs() < 0.01 && (sheet.height - 841.89).abs() < 0.01;
+    let paper = if is_a4 {
+        gtk::PaperSize::new(Some("iso_a4"))
+    } else {
+        gtk::PaperSize::new_custom(
+            "yunus",
+            "Yunus",
+            sheet.width,
+            sheet.height,
+            gtk::Unit::Points,
+        )
+    };
 
     let settings = gtk::PrintSettings::new();
     // GTK's file backend names its printer this way in every language.

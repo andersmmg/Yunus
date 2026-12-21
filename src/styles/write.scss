@@ -583,6 +583,20 @@
   box-shadow: 0 0 0 2px var(--selection);
 }
 
+.book-switch-separator {
+  height: 1px;
+  margin: 0.375rem 0;
+  background: var(--border);
+}
+
+.book-switch-action {
+  color: var(--text-muted);
+}
+
+.book-switch-action.is-active {
+  color: var(--text);
+}
+
 .binder-add {
   flex: none;
   display: flex;
@@ -943,7 +957,15 @@ html.write-drag-refused * {
   overflow-wrap: anywhere;
 }
 
-.read-scene-words {
+.read-scene-meta {
+  display: flex;
+  flex: none;
+  align-items: baseline;
+  gap: 0.75rem;
+}
+
+.read-scene-words,
+.read-scene-pages {
   flex: none;
   font-size: 0.75rem;
   color: var(--text-faint);
@@ -1816,7 +1838,16 @@ html.write-drag-refused * {
   font-size: 0.8125rem;
 }
 
-/* Book settings: point of view and tense, side by side. */
+/* Book settings: format, and point of view and tense. */
+
+.book-format {
+  margin-bottom: 0.75rem;
+}
+
+.book-format .field {
+  max-width: 14rem;
+  margin-bottom: 0;
+}
 
 .book-voice {
   display: flex;

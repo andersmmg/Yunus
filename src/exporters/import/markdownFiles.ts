@@ -479,6 +479,7 @@ export function normalizeMarkdownFiles(
         title,
         subtitle: asText(fields.subtitle),
         author: asText(fields.author),
+        copyright: asText(fields.copyright),
         targetWords: typeof fields.target_words === "number" ? fields.target_words : undefined,
         createdAt: asTime(fields.created),
         updatedAt: asTime(fields.updated),

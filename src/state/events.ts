@@ -51,6 +51,18 @@ export function subscribeDataChanges(listener: () => void): () => void {
   return useVersions.subscribe(listener);
 }
 
+/** Like `subscribeDataChanges`, but runs only when one kind of data changes. */
+export function subscribeDataKind(kind: DataKind, listener: () => void): () => void {
+  let previous = useVersions.getState().versions[kind] ?? 0;
+  return useVersions.subscribe((state) => {
+    const next = state.versions[kind] ?? 0;
+    if (next !== previous) {
+      previous = next;
+      listener();
+    }
+  });
+}
+
 /** Starts listening. Call once at startup. */
 export async function startEventBridge(): Promise<void> {
   await listen<ProjectStatus>("project://status", (event) => {

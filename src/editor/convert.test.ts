@@ -336,6 +336,63 @@ describe("figures", () => {
   });
 });
 
+describe("screenplay lines", () => {
+  const script: PmNode = {
+    type: "doc",
+    content: [
+      { type: "screenplayLine", attrs: { kind: "sceneHeading" }, content: [text("INT. HOUSE")] },
+      { type: "screenplayLine", attrs: { kind: "action" }, content: [text("A door opens.")] },
+      {
+        type: "screenplayLine",
+        attrs: { kind: "character" },
+        content: [text("MAYA", { type: "bold" })],
+      },
+      { type: "screenplayLine", attrs: { kind: "dialogue" }, content: [text("Hello.")] },
+    ],
+  };
+
+  it("fits the editor schema", () => assertValid(script));
+
+  it("writes plain text with a blank line between lines", () => {
+    expect(pmToPlainText(script)).toBe("INT. HOUSE\n\nA door opens.\n\nMAYA\n\nHello.");
+  });
+
+  it("keeps inline text in Markdown", () => {
+    expect(pmToMarkdown(script)).toBe("INT. HOUSE\n\nA door opens.\n\n**MAYA**\n\nHello.");
+  });
+
+  it("writes HTML with the line kind and escaped text", () => {
+    const html = pmToHtml({
+      type: "doc",
+      content: [
+        { type: "screenplayLine", attrs: { kind: "action" }, content: [text("A <b> door.")] },
+        { type: "screenplayLine", attrs: { kind: "bad" }, content: [text("x")] },
+      ],
+    });
+    expect(html).toContain(
+      '<p class="screenplay-line" data-screenplay-kind="action">A &lt;b&gt; door.</p>',
+    );
+    expect(html).toContain('data-screenplay-kind="action">x</p>');
+    expect(html).not.toContain('data-screenplay-kind="bad"');
+  });
+
+  it("wraps parenthetical lines in parentheses in every export", () => {
+    for (const raw of ["beat", "(beat", "beat)", "(beat)"]) {
+      const doc: PmNode = {
+        type: "doc",
+        content: [
+          { type: "screenplayLine", attrs: { kind: "parenthetical" }, content: [text(raw)] },
+        ],
+      };
+      expect(pmToPlainText(doc), raw).toBe("(beat)");
+      expect(pmToMarkdown(doc), raw).toBe("(beat)");
+      expect(pmToHtml(doc), raw).toContain(
+        '<p class="screenplay-line" data-screenplay-kind="parenthetical">(beat)</p>',
+      );
+    }
+  });
+});
+
 describe("pmToPlainText", () => {
   it("separates blocks and keeps link labels", () => {
     const doc: PmNode = {

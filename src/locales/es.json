@@ -93,5 +93,11 @@
   "Your unsaved work is back. Press Ctrl+S to save it.": "Tu trabajo sin guardar ha vuelto. Pulsa Ctrl+S para guardarlo.",
   "Your world, your novel, and an AI that remembers both.": "Tu mundo, tu novela y una IA que recuerda ambos.",
   "just now": "ahora mismo",
+  "Name scenes from the first scene heading": "Nombrar las escenas según su primer encabezado",
+  "Names a scene from its first scene heading until you rename it.": "Nombra una escena según su primer encabezado hasta que la renombres.",
+  "Include INT./EXT.": "Incluir INT./EXT.",
+  "Use the whole scene heading, including INT. or EXT., as the scene name.": "Usar todo el encabezado de escena, incluido INT. o EXT., como nombre de la escena.",
+  "Capitalize sentence starts": "Mayúscula al empezar frases",
+  "Capitalizes the start of dialogue lines and sentences while typing.": "Pone mayúscula al inicio de las líneas de diálogo y de las frases mientras escribes.",
   "{what}: {reason}": "{what}: {reason}"
 }

@@ -24,7 +24,7 @@ use crate::error::{AppError, AppResult};
 use crate::indexing::{self, KIND_NODE, KIND_PAGE};
 
 /// Everything that can be stored in a document. Must match `src/editor/schema.ts`.
-const NODE_TYPES: [&str; 20] = [
+const NODE_TYPES: [&str; 21] = [
     "doc",
     "paragraph",
     "text",
@@ -45,6 +45,7 @@ const NODE_TYPES: [&str; 20] = [
     "tableHeader",
     "tableCell",
     "reference",
+    "screenplayLine",
 ];
 const MARK_TYPES: [&str; 7] = [
     "bold",
@@ -232,11 +233,31 @@ struct WritingDay {
     words_removed: i64,
 }
 
+/// Reads a Copyright key from the older place inside a Fountain title page.
+fn title_page_copyright(publishing: &Value) -> Option<String> {
+    publishing
+        .get("fountainTitlePage")
+        .and_then(Value::as_array)?
+        .iter()
+        .find_map(|field| {
+            let key = field.get("key")?.as_str()?.trim();
+            if !key.eq_ignore_ascii_case("copyright") {
+                return None;
+            }
+            field
+                .get("value")
+                .and_then(Value::as_str)
+                .map(|value| value.trim().to_string())
+                .filter(|value| !value.is_empty())
+        })
+}
+
 struct BookItem {
     label: String,
     title: String,
     subtitle: Option<String>,
     author: Option<String>,
+    copyright: Option<String>,
     target_words: Option<i64>,
     created_at: Option<String>,
     updated_at: Option<String>,
@@ -245,6 +266,7 @@ struct BookItem {
     /// Set to add these children to an existing book instead of making a new one.
     into_book: Option<String>,
     into_parent: Option<String>,
+    format: Option<String>,
     writing_log: Vec<WritingDay>,
     children: Vec<NodeItem>,
 }
@@ -758,6 +780,15 @@ fn read_books(root: &Map<String, Value>, problems: &mut Vec<Problem>) -> Vec<Boo
             continue;
         }
         let into_parent = item.string("intoParentId");
+        let format = item.string("format");
+        if let Some(format) = &format {
+            if format != "prose" && format != "screenplay" {
+                item.error(
+                    "format",
+                    format!("\"{format}\" is not one of prose, screenplay"),
+                );
+            }
+        }
         let children = item.list("children");
         let nodes = read_nodes(&mut item, "children", None, into_parent.is_some(), children);
         let mut writing_log = Vec::new();
@@ -777,9 +808,14 @@ fn read_books(root: &Map<String, Value>, problems: &mut Vec<Problem>) -> Vec<Boo
             item.error("publishing", "must be an object");
             continue;
         }
+        let mut copyright = item.string("copyright");
+        if copyright.as_deref().map(str::trim).unwrap_or("").is_empty() {
+            copyright = publishing.as_ref().and_then(title_page_copyright);
+        }
         out.push(BookItem {
             subtitle: item.string("subtitle"),
             author: item.string("author"),
+            copyright,
             target_words: item.integer("targetWords"),
             publishing,
             created_at: item.timestamp("createdAt"),
@@ -788,6 +824,7 @@ fn read_books(root: &Map<String, Value>, problems: &mut Vec<Problem>) -> Vec<Boo
             title,
             into_book,
             into_parent,
+            format,
             writing_log,
             children: nodes,
         });
@@ -2105,6 +2142,70 @@ impl Run<'_> {
         }
     }
 
+    /// Adds title-page metadata to a book that is already there, keeping its other details.
+    fn merge_book_fields(&mut self, id: &str, book: &BookItem) -> AppResult<()> {
+        let changed = !book.title.is_empty()
+            || book.subtitle.is_some()
+            || book.author.is_some()
+            || book.copyright.is_some()
+            || book.target_words.is_some()
+            || book.publishing.is_some();
+        if !book.title.is_empty() {
+            self.conn.execute(
+                "UPDATE books SET title = ?1 WHERE id = ?2",
+                params![book.title, id],
+            )?;
+        }
+        if book.subtitle.is_some()
+            || book.author.is_some()
+            || book.copyright.is_some()
+            || book.target_words.is_some()
+        {
+            self.conn.execute(
+                "UPDATE books SET subtitle = COALESCE(?1, subtitle), author = COALESCE(?2, author),
+                                  copyright = COALESCE(?3, copyright),
+                                  target_words = COALESCE(?4, target_words) WHERE id = ?5",
+                params![
+                    book.subtitle,
+                    book.author,
+                    book.copyright.as_deref().map(str::trim),
+                    book.target_words,
+                    id
+                ],
+            )?;
+        }
+        if let Some(publishing) = &book.publishing {
+            let stored: Option<String> = self
+                .conn
+                .query_row("SELECT publishing FROM books WHERE id = ?1", [id], |r| {
+                    r.get(0)
+                })
+                .optional()?;
+            let mut merged = stored
+                .and_then(|text| serde_json::from_str::<Value>(&text).ok())
+                .filter(Value::is_object)
+                .unwrap_or_else(|| json!({}));
+            let mut incoming = publishing.clone();
+            self.finish_publishing(&mut incoming, &book.label);
+            if let (Some(target), Some(extra)) = (merged.as_object_mut(), incoming.as_object()) {
+                for (key, value) in extra {
+                    target.insert(key.clone(), value.clone());
+                }
+            }
+            self.conn.execute(
+                "UPDATE books SET publishing = ?1 WHERE id = ?2",
+                params![merged.to_string(), id],
+            )?;
+        }
+        if changed {
+            self.conn.execute(
+                "UPDATE books SET updated_at = ?1 WHERE id = ?2",
+                params![db::now(), id],
+            )?;
+        }
+        Ok(())
+    }
+
     fn set_book_fields(&mut self, id: &str, book: &BookItem, created: bool) -> AppResult<()> {
         if let Some(publishing) = &book.publishing {
             let mut publishing = publishing.clone();
@@ -2116,8 +2217,15 @@ impl Run<'_> {
         }
         self.conn.execute(
             "UPDATE books SET subtitle = COALESCE(?1, subtitle), author = COALESCE(?2, author),
-                              target_words = COALESCE(?3, target_words) WHERE id = ?4",
-            params![book.subtitle, book.author, book.target_words, id],
+                              copyright = COALESCE(?3, copyright),
+                              target_words = COALESCE(?4, target_words) WHERE id = ?5",
+            params![
+                book.subtitle,
+                book.author,
+                book.copyright.as_deref().map(str::trim),
+                book.target_words,
+                id
+            ],
         )?;
         let updated = if created {
             book.updated_at.clone()
@@ -2137,6 +2245,9 @@ impl Run<'_> {
                 id
             ],
         )?;
+        if let Some(format) = &book.format {
+            self.set_book_format(id, format)?;
+        }
         for day in &book.writing_log {
             self.conn.execute(
                 "INSERT OR IGNORE INTO writing_log (day, book_id, words_added, words_removed)
@@ -2144,6 +2255,30 @@ impl Run<'_> {
                 params![day.day, id, day.words_added, day.words_removed],
             )?;
         }
+        Ok(())
+    }
+
+    /// Sets one book's format in the shared `books.format` map in project meta.
+    fn set_book_format(&self, id: &str, format: &str) -> AppResult<()> {
+        let stored: Option<String> = self
+            .conn
+            .query_row(
+                "SELECT value FROM meta WHERE key = 'books.format'",
+                [],
+                |r| r.get(0),
+            )
+            .optional()?;
+        let mut formats: Map<String, Value> = stored
+            .as_deref()
+            .and_then(|text| serde_json::from_str::<Value>(text).ok())
+            .and_then(|value| value.as_object().cloned())
+            .unwrap_or_default();
+        formats.insert(id.to_string(), json!(format));
+        self.conn.execute(
+            "INSERT INTO meta (key, value) VALUES ('books.format', ?1)
+             ON CONFLICT(key) DO UPDATE SET value = excluded.value",
+            [Value::Object(formats).to_string()],
+        )?;
         Ok(())
     }
 
@@ -2197,6 +2332,13 @@ impl Run<'_> {
                 final_title = title;
                 for child in std::mem::take(&mut book.children) {
                     self.create_node_tree(&target, book.into_parent.as_deref(), child)?;
+                }
+                if let Some(format) = &book.format {
+                    self.set_book_format(&target, format)?;
+                }
+                self.merge_book_fields(&target, &book)?;
+                if !book.title.is_empty() {
+                    final_title = book.title.clone();
                 }
                 self.report.counts.books_extended += 1;
                 ("extend", target)
@@ -4016,6 +4158,60 @@ mod tests {
             .unwrap()
             .iter()
             .any(|n| n["kind"] == "scene" && n["parentId"] == part["id"]));
+    }
+
+    #[test]
+    fn adding_scenes_can_store_fountain_title_page_metadata() {
+        let (engine, _dir) = project();
+        let book = call(&engine, "books.list", json!({}))[0]["id"]
+            .as_str()
+            .unwrap()
+            .to_string();
+        call(
+            &engine,
+            "books.update",
+            json!({
+                "id": book,
+                "patch": {
+                    "author": "Old Writer",
+                    "publishing": {
+                        "isbn": "9781234567897",
+                        "fountainTitlePage": [{ "key": "Source", "value": "Old source" }]
+                    }
+                }
+            }),
+        );
+        let report = apply(
+            &engine,
+            json!({ "books": [{
+                "intoBookId": book,
+                "title": "The New Title",
+                "author": "New Writer",
+                "copyright": "© 2026 New Writer",
+                "publishing": {
+                    "fountainTitlePage": [{ "key": "Source", "value": "New source" }]
+                },
+                "children": [{ "kind": "chapter", "title": "C", "children": [{
+                    "kind": "scene", "title": "S", "content": doc("Words.")
+                }]}]
+            }] }),
+        );
+        assert_eq!(report["counts"]["booksExtended"], 1);
+        let books = call(&engine, "books.list", json!({}));
+        let updated = books
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|b| b["id"] == book)
+            .unwrap();
+        assert_eq!(updated["title"], "The New Title");
+        assert_eq!(updated["author"], "New Writer");
+        assert_eq!(updated["copyright"], "© 2026 New Writer");
+        assert_eq!(updated["publishing"]["isbn"], "9781234567897");
+        assert_eq!(
+            updated["publishing"]["fountainTitlePage"][0]["value"],
+            "New source"
+        );
     }
 
     #[test]

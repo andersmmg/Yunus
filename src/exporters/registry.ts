@@ -22,7 +22,9 @@ export type FormatId =
   | "epub"
   | "novel-pdf"
   | "novel-markdown"
-  | "novel-text";
+  | "novel-text"
+  | "fountain"
+  | "screenplay-pdf";
 
 export type OptionName =
   | "pageFilter"
@@ -318,6 +320,38 @@ export const FORMATS: ExportFormat[] = [
     engine: "worker",
     extension: fixed("txt"),
     filterName: () => t("Text"),
+  },
+  {
+    id: "fountain",
+    group: "novel",
+    name: "Fountain",
+    get description() {
+      return t("Screenplay text that opens in Fountain writing apps.");
+    },
+    scopes: ["scene", "book"],
+    options: [],
+    files: "none",
+    engine: "worker",
+    extension: fixed("fountain"),
+    filterName: named("Fountain"),
+  },
+  {
+    id: "screenplay-pdf",
+    group: "novel",
+    get name() {
+      return t("Screenplay PDF");
+    },
+    get description() {
+      return t(
+        "A4 screenplay pages in Courier Prime on a fixed 12pt grid, with scene breaks, (MORE) splits and page numbers.",
+      );
+    },
+    scopes: ["scene", "book"],
+    options: [],
+    files: "none",
+    engine: "print",
+    extension: fixed("pdf"),
+    filterName: named("PDF"),
   },
 ];
 

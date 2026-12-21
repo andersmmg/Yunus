@@ -21,6 +21,7 @@ import { useLocale } from "../state/language";
 import { useNav } from "../state/nav";
 import { useTitles } from "../state/project";
 import { SceneStyleField } from "../writingStyles/SceneStyleField";
+import { useBookFormat } from "./useBookFormat";
 
 const MAX_SUGGESTIONS = 8;
 
@@ -398,6 +399,7 @@ export function DetailsPanel(props: {
   useLocale();
   const { node, notesRef, patch } = props;
   const meta = useWrite((s) => s.index.byId.get(node.id)) ?? node;
+  const format = useBookFormat(meta.bookId ?? node.bookId);
   const liveWords = useLive((s) => (s.sceneId === node.id ? s.words : null));
   const words = liveWords ?? meta.wordCount;
   const [notes, setNotes] = useState(notesRef.current);
@@ -429,14 +431,16 @@ export function DetailsPanel(props: {
         </select>
       </label>
 
-      <PageField
-        label={t("Point of view")}
-        pageType="character"
-        placeholder={t("Choose a character")}
-        emptyHint={t("Pages made with the character template are listed here.")}
-        value={meta.povPageId}
-        onChange={(povPageId) => patch({ povPageId })}
-      />
+      {format === "prose" && (
+        <PageField
+          label={t("Point of view")}
+          pageType="character"
+          placeholder={t("Choose a character")}
+          emptyHint={t("Pages made with the character template are listed here.")}
+          value={meta.povPageId}
+          onChange={(povPageId) => patch({ povPageId })}
+        />
+      )}
 
       <PageField
         label={t("Location")}

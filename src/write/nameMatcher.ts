@@ -92,7 +92,7 @@ export class NameMatcher {
   /** Names in a stable form, so two matchers can be compared without rebuilding. */
   readonly signature: string;
 
-  constructor(entries: readonly TitleEntry[]) {
+  constructor(entries: readonly TitleEntry[], uppercaseCharacters = false) {
     const names: string[] = [];
     // Titles go first, so that a real title always wins over someone's alias. The query
     // behind `MentionMatcher::build` lists its names in the same order.
@@ -107,6 +107,25 @@ export class NameMatcher {
         if (isUsableName(alias)) {
           insert(this.root, alias, entry.title);
           names.push(`${alias}\u0000${entry.title}`);
+        }
+      }
+    }
+    if (uppercaseCharacters) {
+      const characters = entries.filter((entry) => entry.pageType.toLowerCase() === "character");
+      for (const entry of characters) {
+        const name = entry.title.toUpperCase();
+        if (isUsableName(name)) {
+          insert(this.root, name, entry.title);
+          names.push(`${name}\u0000${entry.title}`);
+        }
+      }
+      for (const entry of characters) {
+        for (const alias of entry.aliases) {
+          const name = alias.toUpperCase();
+          if (isUsableName(name)) {
+            insert(this.root, name, entry.title);
+            names.push(`${name}\u0000${entry.title}`);
+          }
         }
       }
     }
@@ -152,13 +171,20 @@ export class NameMatcher {
   }
 }
 
-let cached: { entries: readonly TitleEntry[]; matcher: NameMatcher } | null = null;
+const cached = new Map<
+  boolean,
+  { entries: readonly TitleEntry[]; matcher: NameMatcher }
+>();
 
-/** One matcher per list of titles. It only changes when the names themselves change. */
-export function matcherFor(entries: readonly TitleEntry[]): NameMatcher {
-  if (cached?.entries === entries) return cached.matcher;
-  const fresh = new NameMatcher(entries);
-  const matcher = cached && cached.matcher.signature === fresh.signature ? cached.matcher : fresh;
-  cached = { entries, matcher };
+/**
+ * One matcher per list of titles and mode. It only changes when the names themselves
+ * change. Screenplay mode adds the uppercase names of character pages.
+ */
+export function matcherFor(entries: readonly TitleEntry[], screenplay = false): NameMatcher {
+  const slot = cached.get(screenplay);
+  if (slot?.entries === entries) return slot.matcher;
+  const fresh = new NameMatcher(entries, screenplay);
+  const matcher = slot && slot.matcher.signature === fresh.signature ? slot.matcher : fresh;
+  cached.set(screenplay, { entries, matcher });
   return matcher;
 }

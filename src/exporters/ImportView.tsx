@@ -13,7 +13,7 @@ import { useLocale } from "../state/language";
 import { useNav } from "../state/nav";
 import { importing } from "./api";
 import { DEFAULT_MARKDOWN_OPTIONS, type MarkdownOptions } from "./import/markdownFiles";
-import { readSource, sourceFromFiles, type Source } from "./import/source";
+import { readSource, sourceFromFiles, titleFromPath, type Source } from "./import/source";
 import type {
   ConflictPolicy,
   ImportCounts,
@@ -54,6 +54,7 @@ const sourceLabels = (): Record<Source["kind"], string> => ({
   markdown: t("Markdown"),
   docx: t("Word document"),
   text: t("Plain text"),
+  fountain: t("Fountain screenplay"),
   folder: t("Folder of Markdown"),
 });
 
@@ -203,6 +204,12 @@ export default function ImportView() {
   const [textMode, setTextMode] = useState<"page" | "scene">("page");
   const [textBook, setTextBook] = useState("");
   const [textChapter, setTextChapter] = useState("");
+  const [fountainOpen, setFountainOpen] = useState(false);
+  const [fountainText, setFountainText] = useState("");
+  const [fountainTitle, setFountainTitle] = useState("");
+  const [fountainMode, setFountainMode] = useState<"scene" | "book">("scene");
+  const [fountainBook, setFountainBook] = useState("");
+  const [fountainChapter, setFountainChapter] = useState("");
 
   const [normalized, setNormalized] = useState<Normalized | null>(null);
   const [preview, setPreview] = useState<ImportReport | null>(null);
@@ -218,14 +225,39 @@ export default function ImportView() {
     [textBook, version],
   );
   const chapters = useMemo(() => (tree ?? []).filter((n) => n.kind === "chapter"), [tree]);
+  const { data: fountainTree } = useLoad(
+    () => (fountainBook ? api.nodes.tree(fountainBook) : Promise.resolve([])),
+    [fountainBook, version],
+  );
+  const fountainChapters = useMemo(
+    () => (fountainTree ?? []).filter((n) => n.kind === "chapter"),
+    [fountainTree],
+  );
 
   const readOptions = useMemo(
     () => ({
       markdown,
       docx: { mode: docxMode, splitLevel },
       text: { mode: textMode, bookId: textBook || undefined, chapterId: textChapter || undefined },
+      fountain: {
+        mode: fountainMode,
+        title: fountainTitle || undefined,
+        bookId: fountainBook || undefined,
+        chapterId: fountainChapter || undefined,
+      },
     }),
-    [markdown, docxMode, splitLevel, textMode, textBook, textChapter],
+    [
+      markdown,
+      docxMode,
+      splitLevel,
+      textMode,
+      textBook,
+      textChapter,
+      fountainMode,
+      fountainTitle,
+      fountainBook,
+      fountainChapter,
+    ],
   );
 
   // Reading again whenever an option changes means the preview is always of what would happen.
@@ -286,7 +318,7 @@ export default function ImportView() {
       filters: [
         {
           name: t("Files Yunus can import"),
-          extensions: ["json", "yaml", "yml", "md", "markdown", "docx", "txt"],
+          extensions: ["json", "yaml", "yml", "md", "markdown", "docx", "txt", "fountain"],
         },
       ],
     });
@@ -295,12 +327,29 @@ export default function ImportView() {
     if (!chosen) {
       setFailure(
         t(
-          "Yunus can import JSON, YAML, Markdown, Word and text files, one at a time. Only Markdown files can be chosen together.",
+          "Yunus can import JSON, YAML, Markdown, Word, text and Fountain files, one at a time. Only Markdown files can be chosen together.",
         ),
       );
       return;
     }
+    if (chosen.kind === "fountain") {
+      setFountainMode("book");
+      setFountainTitle(titleFromPath(chosen.path));
+      setFountainBook("");
+      setFountainChapter("");
+    }
     setSource(chosen);
+  };
+
+  const previewPastedFountain = () => {
+    if (!fountainText.trim()) return;
+    setFountainMode("scene");
+    setSource({
+      kind: "fountain",
+      path: "",
+      name: t("Pasted Fountain text"),
+      text: fountainText,
+    });
   };
 
   const pickFolder = async () => {
@@ -382,7 +431,7 @@ export default function ImportView() {
       <h1 className="view-title">{t("Import")}</h1>
       <p className="muted importer-section">
         {t(
-          "Bring in a Yunus JSON or YAML file, Markdown files, an Obsidian vault, a Word document or plain text. The format for converting your own notes is described in docs/IMPORT_FORMAT.md.",
+          "Bring in a Yunus JSON or YAML file, Markdown files, an Obsidian vault, a Word document, plain text or Fountain screenplay text. The format for converting your own notes is described in docs/IMPORT_FORMAT.md.",
         )}
       </p>
 
@@ -393,12 +442,49 @@ export default function ImportView() {
         <button type="button" className="btn" disabled={busy} onClick={() => void pickFolder()}>
           {t("Choose folder…")}
         </button>
+        <button
+          type="button"
+          className="btn"
+          disabled={busy}
+          onClick={() => setFountainOpen((open) => !open)}
+        >
+          {t("Paste Fountain text…")}
+        </button>
         {source && (
           <span className="importer-chosen" data-testid="import-source">
             {t("{format}: {name}", { format: sourceLabels()[source.kind], name: source.name })}
           </span>
         )}
       </div>
+
+      {fountainOpen && (
+        <section className="importer-section" aria-label={t("Paste Fountain text")}>
+          <label className="field">
+            <span className="field-label">{t("Fountain text")}</span>
+            <textarea
+              className="input importer-fountain-text"
+              rows={8}
+              value={fountainText}
+              onChange={(e) => {
+                const value = e.target.value;
+                setFountainText(value);
+                if (source?.kind === "fountain" && source.path === "")
+                  setSource({ ...source, text: value });
+              }}
+            />
+          </label>
+          <div className="exporters-actions">
+            <button
+              type="button"
+              className="btn"
+              disabled={busy || !fountainText.trim()}
+              onClick={previewPastedFountain}
+            >
+              {t("Preview pasted text")}
+            </button>
+          </div>
+        </section>
+      )}
 
       {source && (source.kind === "folder" || source.kind === "markdown") && (
         <div className="importer-section">
@@ -452,6 +538,65 @@ export default function ImportView() {
                 <option value={1}>{t("Heading 1")}</option>
                 <option value={2}>{t("Heading 1 and Heading 2")}</option>
                 <option value={3}>{t("Headings 1 to 3")}</option>
+              </select>
+            </label>
+          )}
+        </div>
+      )}
+
+      {source?.kind === "fountain" && (
+        <div className="importer-section">
+          <label className="field">
+            <span className="field-label">{t("Title")}</span>
+            <input
+              className="input"
+              value={fountainTitle}
+              onChange={(e) => setFountainTitle(e.target.value)}
+            />
+          </label>
+          <label className="field">
+            <span className="field-label">{t("Import this text as")}</span>
+            <select
+              className="select"
+              value={fountainMode}
+              onChange={(e) => setFountainMode(e.target.value as typeof fountainMode)}
+            >
+              <option value="scene">{t("A new scene")}</option>
+              <option value="book">{t("A book of scenes")}</option>
+            </select>
+          </label>
+          <label className="field">
+            <span className="field-label">{t("Book")}</span>
+            <select
+              className="select"
+              value={fountainBook}
+              onChange={(e) => {
+                setFountainBook(e.target.value);
+                setFountainChapter("");
+              }}
+            >
+              <option value="">{t("A new book")}</option>
+              {(books ?? []).map((b) => (
+                <option key={b.id} value={b.id}>
+                  {b.title}
+                </option>
+              ))}
+            </select>
+          </label>
+          {fountainBook && (
+            <label className="field">
+              <span className="field-label">{t("Chapter")}</span>
+              <select
+                className="select"
+                value={fountainChapter}
+                onChange={(e) => setFountainChapter(e.target.value)}
+              >
+                <option value="">{t("A new chapter")}</option>
+                {fountainChapters.map((c) => (
+                  <option key={c.id} value={c.id}>
+                    {c.title}
+                  </option>
+                ))}
               </select>
             </label>
           )}

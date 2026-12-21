@@ -11,19 +11,37 @@ import { loadScene, newScene, openScene, openSceneAt, useWrite } from "./store";
 import { useNodePatcher } from "./shared";
 import { nameHighlightForScene, useNameHighlightSync } from "./SceneEditor";
 import { chapterOf, childrenOf, displayTitle, type TreeIndex } from "./tree";
+import { useBookFormat } from "./useBookFormat";
 import { wordsText } from "./WriteStatus";
+import { estimateScreenplayContentPages, pagesText } from "../screenplay/pages";
+import { screenplayPageBreakMarks } from "../screenplay/pageBreaks";
 import { RichEditor } from "../editor";
 import { t } from "../lib/i18n";
 import type { Node, NodeMeta, PmNode } from "../lib/types";
 import { useLocale } from "../state/language";
+import { useSettings } from "../state/settings";
 
 /** Rough height of a word of manuscript text, in em, to hold space before it loads. */
 const EM_PER_WORD = 0.135;
 
-function ReadScene({ node, active }: { node: Node; active: boolean }) {
+function ReadScene({
+  node,
+  active,
+  screenplay,
+}: {
+  node: Node;
+  active: boolean;
+  screenplay: boolean;
+}) {
   const editorRef = useRef<Editor | null>(null);
-  const extensions = useMemo(() => [nameHighlightForScene()], []);
-  useNameHighlightSync(useCallback(() => editorRef.current, []));
+  const extensions = useMemo(
+    () => [nameHighlightForScene(screenplay), ...(screenplay ? [screenplayPageBreakMarks()] : [])],
+    [screenplay],
+  );
+  useNameHighlightSync(
+    useCallback(() => editorRef.current, []),
+    screenplay,
+  );
 
   const onClick = (e: React.MouseEvent) => {
     const target = e.target as HTMLElement;
@@ -40,10 +58,10 @@ function ReadScene({ node, active }: { node: Node; active: boolean }) {
     // eslint-disable-next-line jsx-a11y/click-events-have-key-events, jsx-a11y/no-static-element-interactions
     <div className={`read-scene-text${active ? " is-active" : ""}`} onClick={onClick}>
       <RichEditor
-        docKey={`read:${node.id}:${node.updatedAt}`}
+        docKey={`read:${screenplay ? "screenplay" : "prose"}:${node.id}:${node.updatedAt}`}
         content={node.content}
         editable={false}
-        variant="manuscript"
+        variant={screenplay ? "screenplay" : "manuscript"}
         toolbar={false}
         source={{ kind: "node", id: node.id, title: displayTitle(node) }}
         extensions={extensions}
@@ -79,7 +97,15 @@ function ChapterTitle({ id }: { id: string }) {
 }
 
 /** Loads and shows one scene once it is close to being visible. */
-function ReadSection({ scene, active }: { scene: NodeMeta; active: boolean }) {
+function ReadSection({
+  scene,
+  active,
+  screenplay,
+}: {
+  scene: NodeMeta;
+  active: boolean;
+  screenplay: boolean;
+}) {
   useLocale();
   const ref = useRef<HTMLElement>(null);
   const [near, setNear] = useState(active);
@@ -112,6 +138,7 @@ function ReadSection({ scene, active }: { scene: NodeMeta; active: boolean }) {
   }, [near, scene.id, scene.updatedAt]);
 
   const holdEm = Math.max(4, scene.wordCount * EM_PER_WORD);
+  const pages = screenplay && node ? estimateScreenplayContentPages(node.content) : 0;
 
   return (
     <section ref={ref} className="read-scene" data-scene-id={scene.id}>
@@ -123,7 +150,10 @@ function ReadSection({ scene, active }: { scene: NodeMeta; active: boolean }) {
         >
           {displayTitle(scene)}
         </button>
-        <span className="read-scene-words">{wordsText(scene.wordCount)}</span>
+        <div className="read-scene-meta">
+          {screenplay && node && <span className="read-scene-pages">{pagesText(pages)}</span>}
+          <span className="read-scene-words">{wordsText(scene.wordCount)}</span>
+        </div>
       </header>
       {node && isEmptyDoc(node.content) && (
         <button
@@ -134,7 +164,9 @@ function ReadSection({ scene, active }: { scene: NodeMeta; active: boolean }) {
           {t("Nothing written yet")}
         </button>
       )}
-      {node && !isEmptyDoc(node.content) && <ReadScene node={node} active={active} />}
+      {node && !isEmptyDoc(node.content) && (
+        <ReadScene node={node} active={active} screenplay={screenplay} />
+      )}
       {!node && <div className="read-scene-hold" style={{ minHeight: `${holdEm}em` }} />}
     </section>
   );
@@ -166,6 +198,9 @@ export function ReadThrough({ nodeId }: { nodeId?: string }) {
   useLocale();
   const index = useWrite((s) => s.index);
   const chapter = chapterToRead(index, nodeId);
+  const format = useBookFormat(chapter?.bookId ?? null);
+  const screenplay = format === "screenplay";
+  const screenplayWritingFont = useSettings((s) => s.settings.screenplay.useWritingFont);
   const scenes = chapter ? childrenOf(index, chapter.id).filter((c) => c.kind === "scene") : [];
   const scrollerRef = useRef<HTMLDivElement>(null);
   const scrollTo = nodeId && index.byId.get(nodeId)?.kind === "scene" ? nodeId : null;
@@ -176,7 +211,7 @@ export function ReadThrough({ nodeId }: { nodeId?: string }) {
     scrollerRef.current
       ?.querySelector(`[data-scene-id="${scrollTo}"]`)
       ?.scrollIntoView({ block: "start" });
-  }, [scrollTo]);
+  }, [scrollTo, format]);
 
   if (!chapter) {
     return (
@@ -190,9 +225,15 @@ export function ReadThrough({ nodeId }: { nodeId?: string }) {
     );
   }
 
+  if (format === null) return <div className="write-loading" />;
+
   return (
-    <div className="write-scroll" ref={scrollerRef}>
-      <article className="write-page read-page">
+    <div className={`write-scroll${screenplay ? " is-screenplay" : ""}`} ref={scrollerRef}>
+      <article
+        className={`write-page read-page${screenplay ? " is-screenplay" : ""}${
+          screenplay && screenplayWritingFont ? " is-writing-font" : ""
+        }`}
+      >
         <ChapterTitle id={chapter.id} />
         {scenes.length === 0 && (
           <div className="write-empty">
@@ -203,7 +244,12 @@ export function ReadThrough({ nodeId }: { nodeId?: string }) {
           </div>
         )}
         {scenes.map((scene) => (
-          <ReadSection key={scene.id} scene={scene} active={scene.id === nodeId} />
+          <ReadSection
+            key={scene.id}
+            scene={scene}
+            active={scene.id === nodeId}
+            screenplay={screenplay}
+          />
         ))}
       </article>
     </div>

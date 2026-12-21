@@ -30,6 +30,16 @@ import {
   type ChapterOutline,
 } from "../novel/structure";
 import { renderArticle, type ArticleLinks } from "../wiki/article";
+import {
+  elementsFromDoc,
+  titlePageFieldsForBook,
+} from "../../screenplay/fountain";
+import {
+  paginateScreenplayElements,
+  richLineHtml,
+  type ScreenplayPageLine,
+} from "../../screenplay/pages";
+import { scenesInOrder } from "../novel/fountain";
 
 export { ASSET_URL_PREFIX };
 
@@ -432,5 +442,136 @@ export function buildNovelPrintDocument(input: ExportInput): PrintDocument {
     html: xmlSafe(
       `<main class="doc doc-novel${options.manuscriptFormat ? " doc-manuscript" : ""}${printReady ? " doc-print" : ""}">${out.join("")}</main>`,
     ),
+  };
+}
+
+// ---------------------------------------------------------------------------
+// Screenplay
+// ---------------------------------------------------------------------------
+
+const SCREENPLAY_DEFAULT_FONT = "'Courier Prime', 'Courier New', monospace";
+
+function screenplayFontFamily(value: string | undefined): string {
+  const family = (value ?? "").trim();
+  if (!family || /[^A-Za-z0-9 ,'"-]/.test(family)) return SCREENPLAY_DEFAULT_FONT;
+  return family;
+}
+
+function screenplayPageHtml(
+  lines: readonly ScreenplayPageLine[],
+  page: number,
+  afterTitlePage = false,
+): string {
+  const number = page > 1 ? `${page}.` : "";
+  const body = lines
+    .map(
+      (line) =>
+        `<div class="screenplay-line screenplay-${line.kind}" data-screenplay-kind="${line.kind}"${line.gapAfter ? "" : ' data-screenplay-spaced="false"'}>${richLineHtml(line.chars)}</div>`,
+    )
+    .join("");
+  return (
+    `<section class="screenplay-page${page > 1 || afterTitlePage ? " new-page" : ""}" data-page="${page}">` +
+    `<div class="screenplay-page-number"${page === 1 ? ' aria-hidden="true"' : ""}>${number}</div>${body}</section>`
+  );
+}
+
+function screenplayTitlePageHtml(
+  book: Parameters<typeof titlePageFieldsForBook>[0],
+  fallbackTitle: string,
+): string {
+  const fields = titlePageFieldsForBook(book, fallbackTitle);
+  if (fields.length === 0) return "";
+  const keyOf = (key: string) => key.trim().toLowerCase().replace(/\s+/g, " ");
+  const valueOf = (name: string) =>
+    fields.find((field) => keyOf(field.key) === name)?.value.trim() ?? "";
+  const title = valueOf("title");
+  const author = valueOf("author") || valueOf("authors");
+  const credit = valueOf("credit") || (author ? "written by" : "");
+  const source = valueOf("source");
+  const remaining = fields.filter(
+    (field) =>
+      !["title", "credit", "author", "authors", "source"].includes(keyOf(field.key)),
+  );
+  const lines = (text: string) => escapeHtml(text).split("\n").join("<br>");
+  const lower = remaining
+    .map(
+      (field) =>
+        `<p class="screenplay-title-field">${lines(field.value)}</p>`,
+    )
+    .join("");
+  return (
+    `<section class="title-page screenplay-title-page">` +
+    (title ? `<h1 class="screenplay-title">${lines(title)}</h1>` : "") +
+    (credit ? `<p class="screenplay-title-credit">${lines(credit)}</p>` : "") +
+    (author ? `<p class="screenplay-title-author">${lines(author)}</p>` : "") +
+    (source ? `<p class="screenplay-title-source">${lines(source)}</p>` : "") +
+    (lower ? `<div class="screenplay-title-lower">${lower}</div>` : "") +
+    `</section>`
+  );
+}
+
+function screenplayCss(fontFamily: string, titlePage: boolean): string {
+  const rules = [
+    `@page { size: 595.28pt 841.89pt; margin: 40pt 69.68pt 78.54pt 108pt; }`,
+    `.doc-screenplay { margin: 0; padding: 0; font-family: ${fontFamily}; font-size: 12pt; line-height: 16px; color: #000; }`,
+    `.screenplay-page { position: relative; height: 719.5pt; overflow: hidden; margin: 0; padding: 0; }`,
+    `.screenplay-page.new-page { break-before: page; }`,
+    `.screenplay-page-number { height: 48px; line-height: 16px; padding: 0; margin: 0; font-size: 12pt; text-align: right; white-space: pre; }`,
+    `.screenplay-line { height: 16px; min-height: 16px; line-height: 16px; margin: 0 0 16px; padding: 0; text-indent: 0; font-size: 12pt; white-space: pre; }`,
+    `.screenplay-line[data-screenplay-spaced="false"] { margin-bottom: 0; }`,
+    `.screenplay-line[data-screenplay-kind="sceneHeading"], .screenplay-line[data-screenplay-kind="action"] { margin-left: 0; margin-right: 0; text-align: left; }`,
+    `.screenplay-line[data-screenplay-kind="centered"] { position: relative; left: -19.16pt; margin-left: 0; margin-right: 0; text-align: center; }`,
+    `.screenplay-line[data-screenplay-kind="character"] { margin-left: 144pt; text-transform: uppercase; }`,
+    `.screenplay-line[data-screenplay-kind="parenthetical"] { margin-left: 108pt; width: 187.2pt; }`,
+    `.screenplay-line[data-screenplay-kind="dialogue"] { margin-left: 72pt; width: 259.2pt; }`,
+    `.screenplay-line[data-screenplay-kind="transition"] { margin-left: 0; margin-right: 0; text-align: right; text-transform: uppercase; }`,
+    `.doc-screenplay strong { font-weight: 700; }`,
+    `.doc-screenplay em { font-style: italic; }`,
+    `.doc-screenplay u { text-decoration: underline; }`,
+  ];
+  if (titlePage) {
+    rules.push(
+      `@page title-page { margin: 34.54pt 93.6pt 84pt 93.6pt; }`,
+      `.doc-screenplay .title-page { page: title-page; box-sizing: border-box; padding: 216.58pt 9.52pt 0 0; font-family: ${fontFamily}; font-size: 12pt; line-height: 16px; white-space: pre-wrap; }`,
+      `.doc-screenplay .title-page h1 { font-family: ${fontFamily}; font-size: 12pt; font-weight: 400; line-height: 16px; margin: 0; text-align: center; text-transform: uppercase; }`,
+      `.doc-screenplay .screenplay-title-credit { margin: 24pt 0 0; text-align: center; }`,
+      `.doc-screenplay .screenplay-title-author { margin: 12pt 0 0; text-align: center; }`,
+      `.doc-screenplay .screenplay-title-source { margin: 48pt 0 0; text-align: center; }`,
+      `.doc-screenplay .screenplay-title-lower { margin: 227.5pt 0 0; text-align: left; }`,
+      `.doc-screenplay .screenplay-title-field { margin: 0; text-align: left; }`,
+    );
+  }
+  return `${rules.join("\n")}\n`;
+}
+
+export function buildScreenplayPrintDocument(input: ExportInput): PrintDocument {
+  const { snapshot, options } = input;
+  const book = snapshot.books[0];
+  const scenes = scenesInOrder(snapshot.nodes);
+  const elements = scenes.flatMap((scene) => elementsFromDoc(scene.content));
+  const pagination = paginateScreenplayElements(elements);
+  const singleScene = options.scope === "scene";
+  const sceneTitle = scenes[0]?.title.trim() ?? "";
+  const title =
+    singleScene && sceneTitle ? sceneTitle : book?.title.trim() || snapshot.meta.name || "Yunus";
+  const titlePage = singleScene ? "" : screenplayTitlePageHtml(book, snapshot.meta.name || "Yunus");
+  const pages: string[] = [];
+  for (let page = 1; page <= pagination.pages; page += 1) {
+    pages.push(
+      screenplayPageHtml(
+        pagination.pagesOfLines[page - 1]?.lines ?? [],
+        page,
+        page === 1 && titlePage !== "",
+      ),
+    );
+  }
+  const hasTitlePage = titlePage !== "";
+  input.progress?.(1, 1);
+  return {
+    title,
+    author: (book?.author ?? "").trim(),
+    language: languageTag(options.language).tag,
+    css: screenplayCss(screenplayFontFamily(options.screenplayFont), hasTitlePage),
+    html: xmlSafe(`<main class="doc doc-screenplay">${titlePage}${pages.join("")}</main>`),
   };
 }

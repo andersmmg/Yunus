@@ -4,6 +4,7 @@ import { listen } from "@tauri-apps/api/event";
 import { create } from "zustand";
 
 import * as api from "../lib/api";
+import type { BookFormat } from "../write/bookFormat";
 import { emptyPlan, parseStored, type PlanState } from "./plan";
 
 export const PLAN_META_KEY = "planWizard";
@@ -56,9 +57,12 @@ export async function forgetStoredPlan(): Promise<void> {
   await api.project.setMeta(PLAN_META_KEY, JSON.stringify(emptyPlan())).catch(() => {});
 }
 
-export async function startOver(title = ""): Promise<void> {
+export async function startOver(title = "", format?: BookFormat): Promise<void> {
   usePlan.setState({
-    plan: { ...emptyPlan(), target: { kind: "new", title } },
+    plan: {
+      ...emptyPlan(),
+      target: format ? { kind: "new", title, format } : { kind: "new", title },
+    },
     loaded: true,
   });
   await savePlanNow();

@@ -5,6 +5,7 @@ import Typography from "@tiptap/extension-typography";
 import { getSchema, type Extensions } from "@tiptap/core";
 
 import { contentProblem, readableCopy } from "./contentCheck";
+import { NORMALIZE_META } from "../screenplay/extension";
 import { documentExtensions } from "./schema";
 import { wikiDecorations, refreshWikiDecorations } from "./wikiDecorations";
 import { linkAutocomplete } from "./linkAutocomplete";
@@ -42,8 +43,8 @@ export interface RichEditorProps {
   content: PmNode;
   editable: boolean;
   source: EditorSource;
-  /** `article` for the wiki, `manuscript` for prose. */
-  variant?: "article" | "manuscript";
+  /** `article` for the wiki, `manuscript` for prose, `screenplay` for scripts. */
+  variant?: "article" | "manuscript" | "screenplay";
   placeholder?: string;
   toolbar?: boolean;
   onChange?: (doc: PmNode, editor: Editor) => void;
@@ -69,10 +70,13 @@ export async function followWikiLink(
 }
 
 /** What a screen reader calls an editor: what it holds, and whose it is. */
-export function editorName(source: EditorSource, variant: "article" | "manuscript"): string {
+export function editorName(
+  source: EditorSource,
+  variant: "article" | "manuscript" | "screenplay",
+): string {
   const title = source.title.trim() || t("Untitled");
   if (source.kind === "notes") return t("Notes: {title}", { title });
-  if (variant === "manuscript" || source.kind === "node")
+  if (variant === "manuscript" || variant === "screenplay" || source.kind === "node")
     return t("Scene text: {title}", { title });
   return t("Article text: {title}", { title });
 }
@@ -210,7 +214,7 @@ export function RichEditor(props: RichEditorProps) {
         // A plugin can tidy a document as it loads, such as adding a paragraph after a
         // final list. Only a transaction that changes the document itself is an edit, so
         // merely opening a page never marks the project as changed.
-        if (!transaction.docChanged) return;
+        if (!transaction.docChanged || transaction.getMeta(NORMALIZE_META)) return;
         // What is shown of a document this version cannot read is not the document.
         if (unreadableRef.current) return;
         onChangeRef.current?.(e.getJSON() as PmNode, e);

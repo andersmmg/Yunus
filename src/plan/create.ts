@@ -5,6 +5,7 @@
 
 import * as api from "../lib/api";
 import { purgeNode } from "../write/api";
+import { createBook } from "../write/bookFormat";
 import { flushAllEditors } from "../editor/saving";
 import { t } from "../lib/i18n";
 import type { PmNode } from "../lib/types";
@@ -65,7 +66,10 @@ export async function createFromPlan(
   };
   try {
     if (plan.target.kind === "new") {
-      const { id } = await api.books.create(plan.target.title.trim() || t("Untitled book"));
+      const { id } = await createBook(
+        plan.target.title.trim() || t("Untitled book"),
+        plan.target.format,
+      );
       created.bookId = id;
       created.newBook = true;
       // A new book starts with an empty chapter and scene. The plan's chapters take their place.

@@ -9,12 +9,56 @@ import Image from "@tiptap/extension-image";
 import { TableKit } from "@tiptap/extension-table";
 import StarterKit from "@tiptap/starter-kit";
 
+import { cleanAutoParens, cleanLineKind } from "../screenplay/model";
+
 /**
  * Lets each block of text take its direction from that text, so Arabic and Hebrew run right
  * to left beside English. It only affects how a block is drawn, so it is never stored. Lists
  * and quotes hold no text of their own, so `prose.css` has them follow their first block.
  */
 const AUTO_DIRECTION = { dir: "auto" };
+
+export const ScreenplayLine = Node.create({
+  name: "screenplayLine",
+  group: "block",
+  content: "inline*",
+  addAttributes() {
+    return {
+      kind: {
+        default: "action",
+        parseHTML: (el) => cleanLineKind(el.getAttribute("data-screenplay-kind")),
+        renderHTML: (attrs) => ({ "data-screenplay-kind": cleanLineKind(attrs.kind) }),
+      },
+      autoContd: {
+        default: false,
+        parseHTML: (el) => el.getAttribute("data-auto-contd") === "true",
+        renderHTML: (attrs) => (attrs.autoContd ? { "data-auto-contd": "true" } : {}),
+      },
+      autoParens: {
+        default: "",
+        parseHTML: (el) => cleanAutoParens(el.getAttribute("data-auto-parens")),
+        renderHTML: (attrs) =>
+          attrs.autoParens ? { "data-auto-parens": String(attrs.autoParens) } : {},
+      },
+      spaced: {
+        default: true,
+        parseHTML: (el) => el.getAttribute("data-screenplay-spaced") !== "false",
+        renderHTML: (attrs) =>
+          attrs.spaced === false ? { "data-screenplay-spaced": "false" } : {},
+      },
+    };
+  },
+  parseHTML() {
+    return [{ tag: "p[data-screenplay-kind]", priority: 60 }];
+  },
+  renderHTML({ HTMLAttributes }) {
+    return [
+      "p",
+      mergeAttributes(HTMLAttributes, { class: "screenplay-line", dir: "auto" }),
+      0,
+    ];
+  },
+});
 
 /** A link to a wiki page. Stores the target title, so red links can exist. */
 export const WikiLink = Mark.create({
@@ -296,7 +340,7 @@ export function documentExtensions(): Extensions {
   return [
     StarterKit.configure({
       dropcursor: { color: "var(--accent)", width: 2 },
-      trailingNode: { notAfter: ["figure"] },
+      trailingNode: { notAfter: ["figure", "screenplayLine"] },
       paragraph: { HTMLAttributes: AUTO_DIRECTION },
       heading: { levels: [1, 2, 3, 4], HTMLAttributes: AUTO_DIRECTION },
       link: {
@@ -315,5 +359,6 @@ export function documentExtensions(): Extensions {
     Reference,
     PageList,
     CanvasEmbed,
+    ScreenplayLine,
   ];
 }

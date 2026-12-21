@@ -70,6 +70,7 @@ export type SnapshotBook = Pick<
 > & {
   createdAt?: string;
   updatedAt?: string;
+  copyright?: string;
   publishing?: BookPublishing;
   /** What surrounds the chapters, worked out for this export. Absent means a plain book. */
   matter?: BookMatter;
@@ -107,6 +108,8 @@ export type ExportScope =
   | "page"
   /** One book. */
   | "book"
+  /** One scene of a book. */
+  | "scene"
   /** Every book and no pages. */
   | "books";
 
@@ -117,6 +120,8 @@ export interface ExportOptions {
   scope: ExportScope;
   bookId?: string;
   pageId?: string;
+  /** The scene a scene export takes. */
+  sceneId?: string;
 
   /** Only pages marked canon. Overrides the two below. */
   canonOnly: boolean;
@@ -158,6 +163,8 @@ export interface ExportOptions {
   chaptersOnRight: boolean;
   /** Print-ready PDF: the book's title and the chapter's title at the top of pages. */
   runningHeaders: boolean;
+  /** Screenplay PDF: the font stack to use when the writing font switch is on. */
+  screenplayFont?: string;
 }
 
 export const DEFAULT_OPTIONS: ExportOptions = {

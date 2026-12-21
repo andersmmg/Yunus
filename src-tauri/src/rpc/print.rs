@@ -62,7 +62,12 @@ fn print_to_pdf(engine: &Engine) -> AppResult<Vec<u8>> {
     let sheet = job_slot()
         .as_ref()
         .map_or_else(Sheet::default, |job| Sheet::from_css(&job.css));
-    engine.host.print_native(&sheet)
+    let pdf = engine.host.print_native(&sheet)?;
+    if (sheet.width - 595.28).abs() < 0.01 && (sheet.height - 841.89).abs() < 0.01 {
+        Ok(super::print_stamp::set_media_box(pdf, 595.28, 841.89))
+    } else {
+        Ok(pdf)
+    }
 }
 
 /// Lays the page out and returns the PDF as bytes.

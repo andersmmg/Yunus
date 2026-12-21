@@ -640,7 +640,7 @@ function Review({
             aria-label={t("Title of the new book")}
             placeholder={t("Untitled book")}
             value={target.title}
-            onChange={(e) => updatePlan({ target: { kind: "new", title: e.target.value } })}
+            onChange={(e) => updatePlan({ target: { ...target, kind: "new", title: e.target.value } })}
           />
         )}
         {books.length > 0 && (

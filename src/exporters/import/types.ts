@@ -74,6 +74,7 @@ export interface PayloadBook {
   title?: string;
   subtitle?: string;
   author?: string;
+  copyright?: string;
   targetWords?: number;
   createdAt?: string;
   updatedAt?: string;
@@ -81,6 +82,7 @@ export interface PayloadBook {
   /** Adds to a book already in the project, instead of making one. */
   intoBookId?: string;
   intoParentId?: string;
+  format?: "prose" | "screenplay";
   writingLog?: { day: string; wordsAdded: number; wordsRemoved: number }[];
   children?: PayloadNode[];
 }

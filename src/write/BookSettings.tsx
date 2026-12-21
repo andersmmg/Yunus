@@ -15,6 +15,8 @@ import { useLocale } from "../state/language";
 import { useNav } from "../state/nav";
 import { toast } from "../shell/toasts";
 import { BookStyleField } from "../writingStyles/BookStyleField";
+import type { BookFormat } from "./bookFormat";
+import { BookFormatField } from "./BookFormatField";
 import { BookVoiceField } from "./BookVoiceField";
 import { CoverPreview, editCover } from "./CoverEditor";
 
@@ -31,7 +33,9 @@ function BookForm({
   const [title, setTitle] = useState(book.title);
   const [subtitle, setSubtitle] = useState(book.subtitle);
   const [author, setAuthor] = useState(book.author);
+  const [copyright, setCopyright] = useState(book.copyright ?? "");
   const [target, setTarget] = useState(String(book.targetWords || ""));
+  const [format, setFormat] = useState<BookFormat | null>(null);
   const palette = useMemo(() => coverPalette(), []);
   const [color, setColor] = useState(() => coverColorValue(book.coverColor) ?? palette[0]!);
   const [coverAssetId, setCoverAssetId] = useState<string | null>(
@@ -60,6 +64,7 @@ function BookForm({
             title: clean,
             subtitle: subtitle.trim(),
             author: author.trim(),
+            copyright: copyright.trim(),
             targetWords: Math.max(0, Math.round(Number(target) || 0)),
             coverColor: color,
             publishing: {
@@ -99,6 +104,14 @@ function BookForm({
         <span className="field-label">{t("Author")}</span>
         <input className="input" value={author} onChange={(e) => setAuthor(e.target.value)} />
       </label>
+      <label className="field">
+        <span className="field-label">{t("Copyright")}</span>
+        <input
+          className="input"
+          value={copyright}
+          onChange={(e) => setCopyright(e.target.value)}
+        />
+      </label>
       <label className="field" style={{ maxWidth: "14rem" }}>
         <span className="field-label">{t("Target words")}</span>
         <input
@@ -135,7 +148,8 @@ function BookForm({
         />
       </fieldset>
       <BookStyleField bookId={book.id} />
-      <BookVoiceField bookId={book.id} />
+      <BookFormatField bookId={book.id} onFormatChange={setFormat} />
+      {format === "prose" && <BookVoiceField bookId={book.id} />}
       <div className="dialog-actions book-settings-actions">
         <button
           type="button"

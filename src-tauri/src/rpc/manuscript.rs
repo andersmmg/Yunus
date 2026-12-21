@@ -20,6 +20,7 @@ pub struct Book {
     pub title: String,
     pub subtitle: String,
     pub author: String,
+    pub copyright: String,
     pub position: i64,
     pub target_words: i64,
     pub created_at: String,
@@ -31,7 +32,7 @@ pub struct Book {
 }
 
 const BOOK_COLS: &str = "id, title, subtitle, author, position, target_words, created_at, \
-                         updated_at, deleted_at, publishing, cover_color";
+                         updated_at, deleted_at, publishing, cover_color, copyright";
 
 fn book_from_row(r: &Row) -> rusqlite::Result<Book> {
     Ok(Book {
@@ -46,6 +47,7 @@ fn book_from_row(r: &Row) -> rusqlite::Result<Book> {
         deleted_at: r.get(8)?,
         publishing: serde_json::from_str(&r.get::<_, String>(9)?).unwrap_or_else(|_| json!({})),
         cover_color: r.get(10)?,
+        copyright: r.get(11)?,
     })
 }
 
@@ -65,6 +67,7 @@ pub struct NodeMeta {
     pub target_words: i64,
     pub story_date: String,
     pub local_only: bool,
+    pub title_auto: bool,
     pub created_at: String,
     pub updated_at: String,
     pub deleted_at: Option<String>,
@@ -73,7 +76,7 @@ pub struct NodeMeta {
 
 const NODE_COLS: &str = "id, book_id, parent_id, kind, title, position, status, pov_page_id, \
                          synopsis, word_count, target_words, story_date, created_at, updated_at, deleted_at, \
-                         location_page_id, local_only";
+                         location_page_id, local_only, title_auto";
 
 fn node_from_row(r: &Row) -> rusqlite::Result<NodeMeta> {
     Ok(NodeMeta {
@@ -90,6 +93,7 @@ fn node_from_row(r: &Row) -> rusqlite::Result<NodeMeta> {
         target_words: r.get(10)?,
         story_date: r.get(11)?,
         local_only: r.get::<_, i64>(16)? != 0,
+        title_auto: r.get::<_, i64>(17)? != 0,
         created_at: r.get(12)?,
         updated_at: r.get(13)?,
         deleted_at: r.get(14)?,
@@ -112,8 +116,8 @@ pub fn get_node(conn: &Connection, id: &str) -> AppResult<Node> {
         .query_row(&sql, [id], |r| {
             Ok((
                 node_from_row(r)?,
-                r.get::<_, String>(17)?,
                 r.get::<_, String>(18)?,
+                r.get::<_, String>(19)?,
             ))
         })
         .optional()?;
@@ -337,6 +341,7 @@ struct NodePatch {
     target_words: Option<i64>,
     story_date: Option<String>,
     local_only: Option<bool>,
+    title_auto: Option<bool>,
 }
 
 /// One save that changes at least this many words is a cut or a paste, not typing.
@@ -441,8 +446,13 @@ fn update_node(conn: &Connection, id: &str, patch: NodePatch) -> AppResult<NodeM
     }
     if let Some(value) = &patch.title {
         conn.execute(
-            "UPDATE nodes SET title = ?1 WHERE id = ?2",
-            params![value, id],
+            "UPDATE nodes SET title = ?1, title_auto = ?2 WHERE id = ?3",
+            params![value, patch.title_auto.unwrap_or(false) as i64, id],
+        )?;
+    } else if let Some(value) = patch.title_auto {
+        conn.execute(
+            "UPDATE nodes SET title_auto = ?1 WHERE id = ?2",
+            params![value as i64, id],
         )?;
     }
     if let Some(value) = &patch.status {
@@ -901,6 +911,51 @@ fn unmerge(conn: &Connection, id: &str, force: bool) -> AppResult<Option<String>
         }
     }
     Ok(Some(into.to_string()))
+}
+
+/// Joins consecutive scene slices back into one document without changing their blocks.
+fn join_scene_parts(parts: &[Value]) -> Value {
+    let mut blocks = Vec::new();
+    for part in parts {
+        if let Some(content) = part["content"].as_array() {
+            blocks.extend(content.iter().cloned());
+        }
+    }
+    let mut doc = parts.first().cloned().unwrap_or_else(content::empty_doc);
+    if let Some(object) = doc.as_object_mut() {
+        object.insert("content".to_string(), Value::Array(blocks));
+    }
+    doc
+}
+
+/// Splits a scene into several scenes, one after another in reading order.
+fn split_scene_at_headings(
+    conn: &Connection,
+    id: &str,
+    parts: &[Value],
+    titles: &[String],
+) -> AppResult<Vec<NodeMeta>> {
+    live_scene(conn, id)?;
+    if parts.len() < 2 {
+        return Err(AppError::invalid(
+            "A split at headings needs at least two scene parts.",
+        ));
+    }
+    if titles.len() != parts.len() - 1 {
+        return Err(AppError::invalid("Each new scene needs a title."));
+    }
+    if parts.iter().any(|part| part["type"] != "doc") {
+        return Err(AppError::invalid("A split needs scene documents."));
+    }
+    let mut current = id.to_string();
+    let mut made = Vec::with_capacity(parts.len() - 1);
+    for at in 0..parts.len() - 1 {
+        let rest = join_scene_parts(&parts[at + 1..]);
+        let next = split_scene(conn, &current, &parts[at], &rest, Some(titles[at].clone()))?;
+        current = next.id.clone();
+        made.push(next.id);
+    }
+    made.iter().map(|id| node_meta(conn, id)).collect()
 }
 
 /// Splits a scene in two. The caller cuts the document, since only the editor knows where
@@ -1375,6 +1430,7 @@ pub fn handle_books(engine: &Engine, action: &str, params: Value) -> AppResult<V
                 title: Option<String>,
                 subtitle: Option<String>,
                 author: Option<String>,
+                copyright: Option<String>,
                 target_words: Option<i64>,
                 publishing: Option<Value>,
                 cover_color: Option<String>,
@@ -1403,6 +1459,12 @@ pub fn handle_books(engine: &Engine, action: &str, params: Value) -> AppResult<V
                 }
                 if let Some(v) = &p.patch.author {
                     tx.execute("UPDATE books SET author = ?1 WHERE id = ?2", params![v, p.id])?;
+                }
+                if let Some(v) = &p.patch.copyright {
+                    tx.execute(
+                        "UPDATE books SET copyright = ?1 WHERE id = ?2",
+                        params![v.trim(), p.id],
+                    )?;
                 }
                 if let Some(v) = p.patch.target_words {
                     tx.execute(
@@ -1487,6 +1549,195 @@ pub fn handle_books(engine: &Engine, action: &str, params: Value) -> AppResult<V
     }
 }
 
+fn cue_text(node: &Value) -> String {
+    if let Some(text) = node.get("text").and_then(Value::as_str) {
+        return text.to_string();
+    }
+    node.get("content")
+        .and_then(Value::as_array)
+        .map(|items| items.iter().map(cue_text).collect::<String>())
+        .unwrap_or_default()
+}
+
+struct CueUse {
+    name: String,
+    count: usize,
+    last: usize,
+}
+
+fn collect_character_cues(
+    node: &Value,
+    uses: &mut std::collections::HashMap<String, CueUse>,
+    order: &mut usize,
+) {
+    let Some(items) = node.get("content").and_then(Value::as_array) else {
+        return;
+    };
+    for item in items {
+        let kind = item
+            .get("attrs")
+            .and_then(|attrs| attrs.get("kind"))
+            .and_then(Value::as_str);
+        if item.get("type").and_then(Value::as_str) == Some("screenplayLine")
+            && kind == Some("character")
+        {
+            let raw = cue_text(item);
+            let base = raw.split('(').next().unwrap_or("");
+            let name = base.split_whitespace().collect::<Vec<_>>().join(" ");
+            if !name.is_empty() {
+                *order += 1;
+                let entry = uses.entry(name.to_uppercase()).or_insert_with(|| CueUse {
+                    name,
+                    count: 0,
+                    last: 0,
+                });
+                entry.count += 1;
+                entry.last = *order;
+            }
+            continue;
+        }
+        collect_character_cues(item, uses, order);
+    }
+}
+
+/// Every character cue name used in a book's scenes, most used and most recent first.
+fn script_characters(conn: &Connection, book_id: &str) -> AppResult<Vec<String>> {
+    let mut stmt = conn.prepare(
+        "SELECT content FROM nodes WHERE book_id = ?1 AND kind = 'scene' AND deleted_at IS NULL
+         ORDER BY position, created_at",
+    )?;
+    let rows = stmt.query_map([book_id], |r| r.get::<_, String>(0))?;
+    let mut uses = std::collections::HashMap::new();
+    let mut order = 0;
+    for row in rows {
+        let raw = row?;
+        if let Ok(doc) = serde_json::from_str::<Value>(&raw) {
+            collect_character_cues(&doc, &mut uses, &mut order);
+        }
+    }
+    let mut used: Vec<CueUse> = uses.into_values().collect();
+    used.sort_by(|a, b| {
+        b.count
+            .cmp(&a.count)
+            .then_with(|| b.last.cmp(&a.last))
+            .then_with(|| a.name.cmp(&b.name))
+    });
+    Ok(used.into_iter().map(|use_| use_.name).collect())
+}
+
+fn collect_parentheticals(
+    node: &Value,
+    seen: &mut std::collections::HashSet<String>,
+    out: &mut Vec<String>,
+) {
+    let Some(items) = node.get("content").and_then(Value::as_array) else {
+        return;
+    };
+    for item in items {
+        let kind = item
+            .get("attrs")
+            .and_then(|attrs| attrs.get("kind"))
+            .and_then(Value::as_str);
+        if item.get("type").and_then(Value::as_str) == Some("screenplayLine")
+            && kind == Some("character")
+        {
+            let raw = cue_text(item);
+            let mut rest = raw.as_str();
+            while let Some(open) = rest.find('(') {
+                let after = &rest[open + 1..];
+                let Some(close) = after.find(')') else { break };
+                let inner = after[..close]
+                    .split_whitespace()
+                    .collect::<Vec<_>>()
+                    .join(" ")
+                    .to_uppercase();
+                if !inner.is_empty() {
+                    let value = format!("({inner})");
+                    if seen.insert(value.clone()) {
+                        out.push(value);
+                    }
+                }
+                rest = &after[close + 1..];
+            }
+            continue;
+        }
+        collect_parentheticals(item, seen, out);
+    }
+}
+
+/// Parentheticals used on character cues in a book's scenes, in reading order.
+fn script_parentheticals(conn: &Connection, book_id: &str) -> AppResult<Vec<String>> {
+    let mut stmt = conn.prepare(
+        "SELECT content FROM nodes WHERE book_id = ?1 AND kind = 'scene' AND deleted_at IS NULL
+         ORDER BY position, created_at",
+    )?;
+    let rows = stmt.query_map([book_id], |r| r.get::<_, String>(0))?;
+    let mut seen = std::collections::HashSet::new();
+    let mut out = Vec::new();
+    for row in rows {
+        let raw = row?;
+        if let Ok(doc) = serde_json::from_str::<Value>(&raw) {
+            collect_parentheticals(&doc, &mut seen, &mut out);
+        }
+    }
+    Ok(out)
+}
+
+/// Scene heading texts in the scenes before `before_id`, or in every scene when absent.
+fn script_scene_headings(
+    conn: &Connection,
+    book_id: &str,
+    before_id: Option<&str>,
+) -> AppResult<Vec<String>> {
+    fn collect(
+        node: &Value,
+        headings: &mut Vec<String>,
+        seen: &mut std::collections::HashSet<String>,
+    ) {
+        let Some(items) = node.get("content").and_then(Value::as_array) else {
+            return;
+        };
+        for item in items {
+            let kind = item
+                .get("attrs")
+                .and_then(|attrs| attrs.get("kind"))
+                .and_then(Value::as_str);
+            if item.get("type").and_then(Value::as_str) == Some("screenplayLine")
+                && kind == Some("sceneHeading")
+            {
+                let heading = cue_text(item)
+                    .split_whitespace()
+                    .collect::<Vec<_>>()
+                    .join(" ")
+                    .to_uppercase();
+                if !heading.is_empty() && seen.insert(heading.clone()) {
+                    headings.push(heading);
+                }
+                continue;
+            }
+            collect(item, headings, seen);
+        }
+    }
+
+    let scenes = scenes_in_order(conn, book_id)?;
+    let mut headings = Vec::new();
+    let mut seen = std::collections::HashSet::new();
+    for scene in scenes {
+        if before_id == Some(scene.id.as_str()) {
+            break;
+        }
+        let raw: String = conn.query_row(
+            "SELECT content FROM nodes WHERE id = ?1",
+            [&scene.id],
+            |row| row.get(0),
+        )?;
+        if let Ok(doc) = serde_json::from_str::<Value>(&raw) {
+            collect(&doc, &mut headings, &mut seen);
+        }
+    }
+    Ok(headings)
+}
+
 pub fn handle_nodes(engine: &Engine, action: &str, params: Value) -> AppResult<Value> {
     #[derive(Deserialize)]
     struct IdParam {
@@ -1496,6 +1747,12 @@ pub fn handle_nodes(engine: &Engine, action: &str, params: Value) -> AppResult<V
     #[serde(rename_all = "camelCase")]
     struct BookParam {
         book_id: String,
+    }
+    #[derive(Deserialize)]
+    #[serde(rename_all = "camelCase")]
+    struct SceneHeadingsParam {
+        book_id: String,
+        before_id: Option<String>,
     }
     match action {
         "tree" => {
@@ -1633,6 +1890,18 @@ pub fn handle_nodes(engine: &Engine, action: &str, params: Value) -> AppResult<V
             let p: BookParam = parse(params)?;
             engine.read(|c| presence(c, &p.book_id))
         }
+        "characterNames" => {
+            let p: BookParam = parse(params)?;
+            ok(engine.read(|c| script_characters(c, &p.book_id))?)
+        }
+        "characterParentheticals" => {
+            let p: BookParam = parse(params)?;
+            ok(engine.read(|c| script_parentheticals(c, &p.book_id))?)
+        }
+        "sceneHeadings" => {
+            let p: SceneHeadingsParam = parse(params)?;
+            ok(engine.read(|c| script_scene_headings(c, &p.book_id, p.before_id.as_deref()))?)
+        }
         "cast" => {
             let p: IdParam = parse(params)?;
             ok(engine.read(|c| cast_of(c, &p.id))?)
@@ -1662,6 +1931,20 @@ pub fn handle_nodes(engine: &Engine, action: &str, params: Value) -> AppResult<V
                 engine.write(|tx| split_scene(tx, &p.id, &p.before, &p.after, p.title.clone()))?;
             engine.notify("nodes");
             ok(meta)
+        }
+        "splitHeadings" => {
+            #[derive(Deserialize)]
+            #[serde(rename_all = "camelCase")]
+            struct P {
+                id: String,
+                parts: Vec<Value>,
+                titles: Vec<String>,
+            }
+            let p: P = parse(params)?;
+            let made =
+                engine.write(|tx| split_scene_at_headings(tx, &p.id, &p.parts, &p.titles))?;
+            engine.notify("nodes");
+            ok(made)
         }
         "merge" => {
             let p: IdParam = parse(params)?;
@@ -1946,6 +2229,30 @@ mod tests {
             json!({ "id": book, "patch": { "coverColor": "" } }),
         );
         assert_eq!(call(&engine, "books.list", json!({}))[0]["coverColor"], "");
+    }
+
+    #[test]
+    fn a_books_copyright_is_saved_and_can_be_cleared() {
+        let (engine, _dir, book) = project();
+        call(
+            &engine,
+            "books.update",
+            json!({ "id": book, "patch": { "copyright": "© 2026 A. Writer" } }),
+        );
+        assert_eq!(
+            call(&engine, "books.list", json!({}))[0]["copyright"],
+            "© 2026 A. Writer"
+        );
+        assert_eq!(
+            call(&engine, "snapshot.get", json!({}))["books"][0]["copyright"],
+            "© 2026 A. Writer"
+        );
+        call(
+            &engine,
+            "books.update",
+            json!({ "id": book, "patch": { "copyright": "  " } }),
+        );
+        assert_eq!(call(&engine, "books.list", json!({}))[0]["copyright"], "");
     }
 
     #[test]
@@ -2282,6 +2589,72 @@ mod tests {
             merged["localOnly"], true,
             "joined with a private scene, it is private"
         );
+    }
+
+    #[test]
+    fn splitting_at_headings_makes_scenes_in_order_and_undoes_exactly() {
+        let (engine, _dir, book) = project();
+        let scene = scene_id(&engine, &book);
+        let chapter = call(&engine, "nodes.tree", json!({ "bookId": book }))
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|n| n["id"] == scene)
+            .unwrap()["parentId"]
+            .clone();
+        let line = |kind: &str, text: &str| {
+            json!({ "type": "screenplayLine", "attrs": { "kind": kind },
+                    "content": [{ "type": "text", "text": text }] })
+        };
+        let part = |heading: &str, action: &str| json!({ "type": "doc", "content": [line("sceneHeading", heading), line("action", action)] });
+        let whole = json!({ "type": "doc", "content": [
+            line("action", "Before."),
+            line("sceneHeading", "INT. ONE - DAY"),
+            line("action", "One."),
+            line("sceneHeading", "EXT. TWO - NIGHT"),
+            line("action", "Two."),
+            line("sceneHeading", "INT. THREE - DAY"),
+            line("action", "Three."),
+        ] });
+        let parts = [
+            json!({ "type": "doc", "content": [
+                line("action", "Before."),
+                line("sceneHeading", "INT. ONE - DAY"),
+                line("action", "One."),
+            ] }),
+            part("EXT. TWO - NIGHT", "Two."),
+            part("INT. THREE - DAY", "Three."),
+        ];
+        call(
+            &engine,
+            "nodes.update",
+            json!({ "id": scene, "patch": { "title": "ONE - DAY", "content": whole } }),
+        );
+        let made = call(
+            &engine,
+            "nodes.splitHeadings",
+            json!({ "id": scene, "parts": parts, "titles": ["TWO - NIGHT", "THREE - DAY"] }),
+        );
+        assert_eq!(made.as_array().unwrap().len(), 2);
+        assert_eq!(
+            titles_under(&engine, &book, &chapter),
+            ["ONE - DAY", "TWO - NIGHT", "THREE - DAY"]
+        );
+        for (id, expected) in [
+            (&scene, &parts[0]),
+            (&made[0]["id"], &parts[1]),
+            (&made[1]["id"], &parts[2]),
+        ] {
+            let stored = call(&engine, "nodes.get", json!({ "id": id }));
+            assert_eq!(&stored["content"], expected);
+        }
+
+        // Merging the last split first restores each earlier part exactly, all the way back.
+        call(&engine, "nodes.merge", json!({ "id": made[0]["id"] }));
+        call(&engine, "nodes.merge", json!({ "id": scene }));
+        let restored = call(&engine, "nodes.get", json!({ "id": scene }));
+        assert_eq!(restored["content"], whole);
+        assert_eq!(titles_under(&engine, &book, &chapter), ["ONE - DAY"]);
     }
 
     #[test]
@@ -3183,5 +3556,100 @@ mod tests {
             .unwrap()
             .to_string();
         assert!(is_live(&engine, &kept));
+    }
+
+    #[test]
+    fn character_names_cover_every_scene_of_a_book() {
+        let (engine, _dir, book) = project();
+        let tree = call(&engine, "nodes.tree", json!({ "bookId": book }));
+        let nodes = tree.as_array().unwrap();
+        let scene = nodes.iter().find(|n| n["kind"] == "scene").unwrap();
+        let chapter = nodes.iter().find(|n| n["kind"] == "chapter").unwrap();
+        let line = |kind: &str, text: &str| {
+            json!({ "type": "screenplayLine", "attrs": { "kind": kind },
+                    "content": [{ "type": "text", "text": text }] })
+        };
+        call(
+            &engine,
+            "nodes.update",
+            json!({ "id": scene["id"], "patch": { "content": { "type": "doc", "content": [
+                line("character", "MAYA"),
+                line("dialogue", "MARCUS is not a cue here.")
+            ]}}}),
+        );
+        let second = call(
+            &engine,
+            "nodes.create",
+            json!({ "bookId": book, "parentId": chapter["id"], "kind": "scene", "title": "Two",
+            "content": { "type": "doc", "content": [
+                line("character", "maya"),
+                line("character", "Marcus")
+            ]}}),
+        );
+        assert_eq!(
+            call(&engine, "nodes.characterNames", json!({ "bookId": book })),
+            json!(["MAYA", "Marcus"])
+        );
+        call(&engine, "nodes.delete", json!({ "id": second["id"] }));
+        assert_eq!(
+            call(&engine, "nodes.characterNames", json!({ "bookId": book })),
+            json!(["MAYA"])
+        );
+    }
+
+    #[test]
+    fn scene_headings_come_from_the_scenes_before() {
+        let (engine, _dir, book) = project();
+        let tree = call(&engine, "nodes.tree", json!({ "bookId": book }));
+        let nodes = tree.as_array().unwrap();
+        let scene = nodes.iter().find(|n| n["kind"] == "scene").unwrap();
+        let chapter = nodes.iter().find(|n| n["kind"] == "chapter").unwrap();
+        let heading = |text: &str| {
+            json!({ "type": "screenplayLine", "attrs": { "kind": "sceneHeading" },
+                    "content": [{ "type": "text", "text": text }] })
+        };
+        call(
+            &engine,
+            "nodes.update",
+            json!({ "id": scene["id"], "patch": { "content": { "type": "doc", "content": [
+                heading("int. kitchen - night"),
+                json!({ "type": "screenplayLine", "attrs": { "kind": "action" },
+                        "content": [{ "type": "text", "text": "EXT. NOT A HEADING - DAY" }] }),
+                heading("EXT. STREET - DAY")
+            ]}}}),
+        );
+        let second = call(
+            &engine,
+            "nodes.create",
+            json!({ "bookId": book, "parentId": chapter["id"], "kind": "scene", "title": "Two",
+            "content": { "type": "doc", "content": [
+                heading("INT. KITCHEN - day"),
+                heading("EXT. STREET - DAY")
+            ]}}),
+        );
+        assert_eq!(
+            call(&engine, "nodes.sceneHeadings", json!({ "bookId": book })),
+            json!([
+                "INT. KITCHEN - NIGHT",
+                "EXT. STREET - DAY",
+                "INT. KITCHEN - DAY"
+            ])
+        );
+        assert_eq!(
+            call(
+                &engine,
+                "nodes.sceneHeadings",
+                json!({ "bookId": book, "beforeId": second["id"] })
+            ),
+            json!(["INT. KITCHEN - NIGHT", "EXT. STREET - DAY"])
+        );
+        assert_eq!(
+            call(
+                &engine,
+                "nodes.sceneHeadings",
+                json!({ "bookId": book, "beforeId": scene["id"] })
+            ),
+            json!([])
+        );
     }
 }

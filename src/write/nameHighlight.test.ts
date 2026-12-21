@@ -97,6 +97,26 @@ describe("name highlighting", () => {
     const state = stateOf([para(text("Aria"))], null);
     expect(marks(state)).toEqual([]);
   });
+
+  it("links an uppercase character cue to its character page", () => {
+    const character = new NameMatcher([entry("Maya")], true);
+    const state = stateOf(
+      [
+        {
+          type: "screenplayLine",
+          attrs: { kind: "character" },
+          content: [text("MAYA")],
+        },
+        {
+          type: "screenplayLine",
+          attrs: { kind: "dialogue" },
+          content: [text("Hello.")],
+        },
+      ],
+      character,
+    );
+    expect(marks(state).map((m) => [m.text, m.target])).toEqual([["MAYA", "Maya"]]);
+  });
 });
 
 /** A small seeded generator, so a failure can be reproduced. */

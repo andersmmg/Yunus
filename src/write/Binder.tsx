@@ -36,6 +36,7 @@ import { openBookSettings } from "./BookSettings";
 import { dragAnnouncements, pointerFromEvent, setDragRefused, useDragPointer } from "./dragPointer";
 import { openSceneHistory } from "./history/SceneHistory";
 import { StatusMarker, WriteDataSync, statusLabel } from "./shared";
+import { useBookFormat } from "./useBookFormat";
 import {
   deleteNode,
   dismissUndo,
@@ -44,6 +45,7 @@ import {
   goToMode,
   mergeWithNext,
   moveNode,
+  newBook,
   newChapter,
   newPart,
   newScene,
@@ -53,6 +55,7 @@ import {
   routeState,
   selectBook,
   splitOpenScene,
+  splitSceneAtHeadings,
   toggleCollapsed,
   undoLastDelete,
   useWrite,
@@ -260,6 +263,7 @@ function RowMenu(props: { menu: MenuState; onClose: () => void; onRename: (id: s
   const ref = useRef<HTMLDivElement>(null);
   const index = useWrite((s) => s.index);
   const node = index.byId.get(menu.id);
+  const format = useBookFormat(node?.bookId ?? null);
 
   const [position, setPosition] = useState({ left: menu.x, top: menu.y });
   useLayoutEffect(() => {
@@ -369,6 +373,16 @@ function RowMenu(props: { menu: MenuState; onClose: () => void; onRename: (id: s
             <span>{t("Split at the cursor")}</span>
             <span className="menu-shortcut">Ctrl+Alt+S</span>
           </button>
+          {format === "screenplay" && (
+            <button
+              type="button"
+              role="menuitem"
+              className="menu-item"
+              onClick={act(() => void splitSceneAtHeadings(node.id))}
+            >
+              {t("Split by scene headings")}
+            </button>
+          )}
           <button
             type="button"
             role="menuitem"
@@ -810,6 +824,11 @@ function BookSwitcher() {
   const popupRef = useRef<HTMLDivElement>(null);
   const listId = useId();
   const current = books.find((b) => b.id === bookId) ?? books[0];
+  const actions: { label: string; format?: "screenplay" }[] = [
+    { label: t("New book…") },
+    { label: t("New screenplay…"), format: "screenplay" },
+  ];
+  const count = books.length + actions.length;
 
   useLayoutEffect(() => {
     const button = buttonRef.current;
@@ -867,7 +886,13 @@ function BookSwitcher() {
     setOpen(false);
     buttonRef.current?.focus();
   };
-  const step = (delta: number) => setActive((i) => (i + delta + books.length) % books.length);
+  const runAction = (action: (typeof actions)[number] | undefined) => {
+    if (!action) return;
+    setOpen(false);
+    buttonRef.current?.focus();
+    void newBook(action.format ? { format: action.format } : undefined);
+  };
+  const step = (delta: number) => setActive((i) => (i + delta + count) % count);
   const optionId = (index: number) => `${listId}-${index}`;
 
   return (
@@ -893,10 +918,15 @@ function BookSwitcher() {
             setActive(0);
           } else if (e.key === "End" && open) {
             e.preventDefault();
-            setActive(books.length - 1);
+            setActive(count - 1);
           } else if ((e.key === "Enter" || e.key === " ") && open) {
             e.preventDefault();
-            if (books[active]) choose(books[active]);
+            if (active < books.length) {
+              const book = books[active];
+              if (book) choose(book);
+            } else {
+              runAction(actions[active - books.length]);
+            }
           } else if (e.key === "Escape" && open) {
             e.preventDefault();
             e.stopPropagation();
@@ -954,6 +984,25 @@ function BookSwitcher() {
                   )}
                 </button>
               ))}
+              <div role="separator" className="book-switch-separator" />
+              {actions.map((action, actionIndex) => {
+                const index = books.length + actionIndex;
+                return (
+                  <button
+                    key={action.label}
+                    id={optionId(index)}
+                    type="button"
+                    role="option"
+                    tabIndex={-1}
+                    aria-selected={index === active}
+                    className={`menu-item font-select-option book-switch-option book-switch-action${index === active ? " is-active" : ""}`}
+                    onMouseEnter={() => setActive(index)}
+                    onClick={() => runAction(action)}
+                  >
+                    <span className="truncate">{action.label}</span>
+                  </button>
+                );
+              })}
             </div>
           </div>,
           document.body,

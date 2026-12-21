@@ -24,6 +24,8 @@ import {
 } from "./editorExtensions";
 import { nameHighlightExtension, setNameMatcher } from "./nameHighlight";
 import { matcherFor, type NameMatcher } from "./nameMatcher";
+import type { BookFormat } from "./bookFormat";
+import { useBookFormat } from "./useBookFormat";
 import { sceneLabel, sceneSaverKey, useNodePatcher } from "./shared";
 import { splitDocAt } from "./splitDoc";
 import {
@@ -56,6 +58,8 @@ import { wordsText } from "./WriteStatus";
 import { RichEditor } from "../editor";
 import { isUnreadableEditor } from "../editor/RichEditor";
 import { ignoreClickAfterTyping } from "../editor/typingClickGuard";
+import { screenplayMode } from "../screenplay/extension";
+import { estimateScreenplayPages } from "../screenplay/pages";
 import { hasUnwritten, unwrittenValue, useDocSaver } from "../editor/saving";
 import { ProsePanelHost, useProse } from "../prose";
 import { t } from "../lib/i18n";
@@ -73,29 +77,29 @@ import { hemingwayModeOn, useUi } from "../state/ui";
 /** How long after a change the counts catch up. Short enough to feel live. */
 const COUNT_DELAY_MS = 120;
 
-function currentMatcher(): NameMatcher | null {
+function currentMatcher(screenplay = false): NameMatcher | null {
   // Names are always found, so hover cards work; the setting only hides the underline.
   document.documentElement.classList.toggle(
     "names-quiet",
     !useSettings.getState().settings.editor.highlightNames,
   );
-  return matcherFor(useTitles.getState().entries);
+  return matcherFor(useTitles.getState().entries, screenplay);
 }
 
 /** The name highlighting extension, set up from the current names and setting. */
-export function nameHighlightForScene() {
-  return nameHighlightExtension(currentMatcher);
+export function nameHighlightForScene(screenplay = false) {
+  return nameHighlightExtension(() => currentMatcher(screenplay));
 }
 
 /** Keeps an editor's highlights current as pages come and go or the setting changes. */
-export function useNameHighlightSync(getEditor: () => Editor | null) {
+export function useNameHighlightSync(getEditor: () => Editor | null, screenplay = false) {
   const entries = useTitles((s) => s.entries);
   const enabled = useSettings((s) => s.settings.editor.highlightNames);
   useEffect(() => {
     const editor = getEditor();
     document.documentElement.classList.toggle("names-quiet", !enabled);
-    if (editor && !editor.isDestroyed) setNameMatcher(editor.view, matcherFor(entries));
-  }, [entries, enabled, getEditor]);
+    if (editor && !editor.isDestroyed) setNameMatcher(editor.view, matcherFor(entries, screenplay));
+  }, [entries, enabled, getEditor, screenplay]);
 }
 
 /** Puts focus in the editor, unless the person is busy in another field or dialog. */
@@ -311,9 +315,15 @@ function ChangedElsewhereWatcher(props: {
   return null;
 }
 
-function LoadedScene(props: { node: Node; onChangedElsewhere: (node: Node) => void }) {
-  const { node, onChangedElsewhere } = props;
+function LoadedScene(props: {
+  node: Node;
+  bookId: string;
+  format: BookFormat;
+  onChangedElsewhere: (node: Node) => void;
+}) {
+  const { node, bookId, format, onChangedElsewhere } = props;
   const id = node.id;
+  const screenplay = format === "screenplay";
   const editorRef = useRef<Editor | null>(null);
   const scrollerRef = useRef<HTMLDivElement>(null);
   const titleRef = useRef<HTMLTextAreaElement>(null);
@@ -324,15 +334,19 @@ function LoadedScene(props: { node: Node; onChangedElsewhere: (node: Node) => vo
   const showBar = useSettings((s) => s.settings.editor.showFormattingBar);
   const typewriter = useSettings((s) => s.settings.editor.typewriterScroll);
   const hemingway = useSettings((s) => s.settings.editor.hemingwayMode);
+  const screenplayWritingFont = useSettings((s) => s.settings.screenplay.useWritingFont);
   const notesRef = useRef(node.notes);
   const paneId = usePaneId();
   const paneFocused = useIsFocusedPane();
   const { patch, flush: flushPatch } = useNodePatcher(id);
 
-  const { schedule, flush } = useDocSaver<PmNode>((doc) => saveSceneContent(id, doc), {
-    key: sceneSaverKey(id),
-    label: () => sceneLabel(id),
-  });
+  const { schedule, flush } = useDocSaver<PmNode>(
+    (doc) => saveSceneContent(id, doc, { screenplay }),
+    {
+      key: sceneSaverKey(id),
+      label: () => sceneLabel(id),
+    },
+  );
   const flushRef = useRef(flush);
   flushRef.current = flush;
   const flushPatchRef = useRef(flushPatch);
@@ -345,12 +359,14 @@ function LoadedScene(props: { node: Node; onChangedElsewhere: (node: Node) => vo
     const editor = editorRef.current;
     if (!editor || editor.isDestroyed) return;
     const { doc, selection } = editor.state;
+    const pages = screenplay ? estimateScreenplayPages(doc).pages : 0;
     setLiveCounts(
       id,
       docWordCount(doc),
       selection.empty ? 0 : rangeWordCount(doc, selection.from, selection.to),
+      pages,
     );
-  }, [id]);
+  }, [id, screenplay]);
 
   const scheduleCounts = useCallback(() => {
     if (!countTimer.current) countTimer.current = window.setTimeout(refreshCounts, COUNT_DELAY_MS);
@@ -358,7 +374,19 @@ function LoadedScene(props: { node: Node; onChangedElsewhere: (node: Node) => vo
 
   const extensions = useMemo(
     () => [
-      nameHighlightForScene(),
+      ...(screenplay
+        ? [
+            screenplayMode({
+              bookId,
+              sceneId: id,
+              autoContd: () => useSettings.getState().settings.screenplay.autoContd,
+              capitalizeSentences: () =>
+                useSettings.getState().settings.screenplay.capitalizeSentences,
+              keys: () => useSettings.getState().settings.screenplay.keys,
+            }),
+          ]
+        : []),
+      nameHighlightForScene(screenplay),
       sceneKeys({
         onEndOfScene: () => {
           // This editor stays up for a moment after the next scene has been asked for.
@@ -374,14 +402,14 @@ function LoadedScene(props: { node: Node; onChangedElsewhere: (node: Node) => vo
       typewriterScroll(() => useSettings.getState().settings.editor.typewriterScroll),
       hemingwayMode(hemingwayModeOn),
     ],
-    [id],
+    [id, bookId, screenplay],
   );
 
   const onReady = useCallback(
     (editor: Editor) => {
       editorRef.current = editor;
       // The names may have changed in the moment before the editor was ready.
-      setNameMatcher(editor.view, currentMatcher());
+      setNameMatcher(editor.view, currentMatcher(screenplay));
       const place = scenePlace(id);
       if (place && place.anchor > 0) restoreSelection(editor, place.anchor, place.head);
       editor.on("selectionUpdate", () => {
@@ -432,7 +460,7 @@ function LoadedScene(props: { node: Node; onChangedElsewhere: (node: Node) => vo
       if (place && place.scrollTop < 0) editor.commands.scrollIntoView();
       else if (place && scrollerRef.current) scrollerRef.current.scrollTop = place.scrollTop;
     },
-    [id, paneId, refreshCounts, scheduleCounts],
+    [id, paneId, refreshCounts, scheduleCounts, screenplay],
   );
 
   const onChange = useCallback(
@@ -472,7 +500,10 @@ function LoadedScene(props: { node: Node; onChangedElsewhere: (node: Node) => vo
     if (paneFocused && editorRef.current) refreshCounts();
   }, [paneFocused, refreshCounts]);
 
-  useNameHighlightSync(useCallback(() => editorRef.current, []));
+  useNameHighlightSync(
+    useCallback(() => editorRef.current, []),
+    screenplay,
+  );
 
   // Whatever was clicked to go in or out of focus mode has just disappeared, and the page
   // has changed width, so the line being written may have moved out of sight.
@@ -509,10 +540,10 @@ function LoadedScene(props: { node: Node; onChangedElsewhere: (node: Node) => vo
   const editor = useMemo(
     () => (
       <RichEditor
-        docKey={id}
+        docKey={screenplay ? `${id}:screenplay` : id}
         content={node.content}
         editable
-        variant="manuscript"
+        variant={screenplay ? "screenplay" : "manuscript"}
         placeholder={t("Start writing this scene…")}
         toolbar={toolbar}
         source={source}
@@ -521,13 +552,15 @@ function LoadedScene(props: { node: Node; onChangedElsewhere: (node: Node) => vo
         onReady={onReady}
       />
     ),
-    [id, node.content, toolbar, source, extensions, onChange, onReady],
+    [id, screenplay, node.content, toolbar, source, extensions, onChange, onReady],
   );
 
   const focusText = useCallback(() => editorRef.current?.view.focus(), []);
 
   return (
-    <div className={`scene-layout${focusMode ? " is-focus" : ""}`}>
+    <div
+      className={`scene-layout${focusMode ? " is-focus" : ""}${screenplay ? " is-screenplay" : ""}`}
+    >
       <ChangedElsewhereWatcher id={id} editorRef={editorRef} onChanged={onChangedElsewhere} />
       <div
         className={`write-scroll${typewriter ? " is-typewriter" : ""}`}
@@ -552,8 +585,14 @@ function LoadedScene(props: { node: Node; onChangedElsewhere: (node: Node) => vo
           }
         }}
       >
-        <div className="write-page">
-          <SceneTitle sceneId={id} titleRef={titleRef} patch={patch} onLeave={focusText} />
+        <div
+          className={`write-page${screenplay ? " is-screenplay" : ""}${
+            screenplay && screenplayWritingFont ? " is-writing-font" : ""
+          }`}
+        >
+          {!screenplay && (
+            <SceneTitle sceneId={id} titleRef={titleRef} patch={patch} onLeave={focusText} />
+          )}
           {editor}
           {!focusMode && <SceneNav sceneId={id} />}
         </div>
@@ -577,6 +616,7 @@ export const SceneEditor = memo(function SceneEditor({
 }) {
   const [loaded, setLoaded] = useState<{ node: Node; revision: number } | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
+  const format = useBookFormat(bookId);
 
   useEffect(() => {
     rememberScene(bookId, sceneId);
@@ -615,11 +655,13 @@ export const SceneEditor = memo(function SceneEditor({
       </div>
     );
   }
-  if (!loaded) return <div className="write-loading" />;
+  if (!loaded || format === null) return <div className="write-loading" />;
   return (
     <LoadedScene
       key={`${loaded.node.id}:${loaded.revision}`}
       node={loaded.node}
+      bookId={bookId}
+      format={format}
       onChangedElsewhere={onChangedElsewhere}
     />
   );
