@@ -8,6 +8,7 @@ import type { EditorView } from "@tiptap/pm/view";
 import { errorMessage } from "../../lib/rpc";
 import { toast } from "../../shell/toasts";
 import { t } from "../../lib/i18n";
+import { keepScroll } from "../keepScroll";
 import { spellClient } from "./client";
 
 export interface MisspelledWord {
@@ -58,7 +59,7 @@ export function openSpellMenu(view: EditorView, target: MisspelledWord, x: numbe
     window.removeEventListener("blur", onBlur);
     window.removeEventListener("resize", onBlur);
     window.removeEventListener("scroll", onBlur, true);
-    if (refocus && !view.isDestroyed) view.focus();
+    if (refocus && !view.isDestroyed) keepScroll(view, () => view.focus());
   };
   const closeThis = () => close(false);
 
@@ -77,7 +78,7 @@ export function openSpellMenu(view: EditorView, target: MisspelledWord, x: numbe
     const { doc } = view.state;
     if (target.to > doc.content.size || doc.textBetween(target.from, target.to) !== target.word)
       return;
-    view.dispatch(view.state.tr.insertText(text, target.from, target.to).scrollIntoView());
+    keepScroll(view, () => view.dispatch(view.state.tr.insertText(text, target.from, target.to)));
   };
 
   const status = document.createElement("div");

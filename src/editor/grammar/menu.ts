@@ -3,6 +3,7 @@ import type { EditorView } from "@tiptap/pm/view";
 import { t } from "../../lib/i18n";
 import { errorMessage } from "../../lib/rpc";
 import { toast } from "../../shell/toasts";
+import { keepScroll } from "../keepScroll";
 import { grammarClient, type GrammarLint } from "./client";
 
 export interface GrammarTarget {
@@ -53,7 +54,7 @@ export function openGrammarMenu(view: EditorView, target: GrammarTarget, x: numb
     window.removeEventListener("blur", onBlur);
     window.removeEventListener("resize", onBlur);
     window.removeEventListener("scroll", onBlur, true);
-    if (refocus && !view.isDestroyed) view.focus();
+    if (refocus && !view.isDestroyed) keepScroll(view, () => view.focus());
   };
   const closeThis = () => close(false);
 
@@ -73,19 +74,19 @@ export function openGrammarMenu(view: EditorView, target: GrammarTarget, x: numb
   const replaceWith = (text: string) => {
     close();
     if (!unchanged()) return;
-    view.dispatch(view.state.tr.insertText(text, target.from, target.to).scrollIntoView());
+    keepScroll(view, () => view.dispatch(view.state.tr.insertText(text, target.from, target.to)));
   };
 
   const insertAfter = (text: string) => {
     close();
     if (!unchanged()) return;
-    view.dispatch(view.state.tr.insertText(text, target.to).scrollIntoView());
+    keepScroll(view, () => view.dispatch(view.state.tr.insertText(text, target.to)));
   };
 
   const remove = () => {
     close();
     if (!unchanged()) return;
-    view.dispatch(view.state.tr.delete(target.from, target.to).scrollIntoView());
+    keepScroll(view, () => view.dispatch(view.state.tr.delete(target.from, target.to)));
   };
 
   const message = document.createElement("div");
