@@ -118,6 +118,13 @@ describe("About", () => {
     expect(document.querySelector('[data-testid="about-data-dir"]')?.textContent).toBe(
       "E:\\Yunus\\data",
     );
+    const copyright = document.querySelector('[data-testid="about-copyright"]')?.textContent ?? "";
+    expect(copyright).toContain(
+      "Copyright (C) 2026 Joshua Anderson (andersmmg). Based on LoreCraft, Copyright (C) 2026 CodeCat04.",
+    );
+    expect(document.querySelector('[data-testid="about-warranty"]')?.textContent).toBe(
+      "This program comes with no warranty.",
+    );
   });
 
   it("says nothing about portable for an installed copy", async () => {

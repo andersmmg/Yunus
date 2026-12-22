@@ -56,9 +56,9 @@
         "mimeType": "application/x-yunus"
       }
     ],
-    "publisher": "CodeCat04",
+    "publisher": "Joshua Anderson",
     "homepage": "https://github.com/andersmmg/Yunus",
-    "copyright": "Copyright (c) 2026 CodeCat04",
+    "copyright": "Copyright (c) 2026 Joshua Anderson (andersmmg). Based on LoreCraft, Copyright (c) 2026 CodeCat04.",
     "license": "AGPL-3.0-only",
     "licenseFile": "../LICENSE",
     "resources": {

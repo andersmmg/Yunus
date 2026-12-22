@@ -551,6 +551,7 @@
   "This picture is on the web, so it is not shown here: {address}": "Cette image est sur le Web, elle n’est donc pas affichée ici : {address}",
   "This picture is stored in the project, but its format could not be shown here.": "Cette image est enregistrée dans le projet, mais son format ne peut pas être affiché ici.",
   "This preview stops at {count} matches. Replace these, then preview again to find the rest.": "Cet aperçu s’arrête à {count} résultats. Remplacez-les, puis prévisualisez à nouveau pour trouver la suite.",
+  "This program comes with no warranty.": "Ce programme est fourni sans aucune garantie.",
   "This project has no page called {title} yet.": "Ce projet n’a pas encore de page nommée {title}.",
   "This renames the page and updates links to it. Next you choose where the name changes in the text.": "Cela renomme la page et met à jour les liens vers elle. Ensuite, vous choisissez où le nom change dans le texte.",
   "This scene could not be opened for editing. Try again from the scene itself.": "Impossible d’ouvrir cette scène pour la modifier. Réessayez depuis la scène elle-même.",

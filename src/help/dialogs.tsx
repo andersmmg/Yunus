@@ -152,6 +152,11 @@ function AboutBody({ close }: { close: () => void }) {
         <dd data-testid="about-version">{info?.version ?? ""}</dd>
         <dt>{t("License")}</dt>
         <dd>{LICENSE}</dd>
+        <dt>{t("Copyright")}</dt>
+        <dd data-testid="about-copyright">
+          Copyright (C) 2026 Joshua Anderson (andersmmg). Based on LoreCraft, Copyright (C) 2026
+          CodeCat04.
+        </dd>
         {info?.portable && (
           <>
             <dt>{t("Edition")}</dt>
@@ -181,6 +186,9 @@ function AboutBody({ close }: { close: () => void }) {
           </button>
         </dd>
       </dl>
+      <p className="dialog-message" data-testid="about-warranty">
+        {t("This program comes with no warranty.")}
+      </p>
       <CloseRow close={close} takeFocus>
         <button
           type="button"

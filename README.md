@@ -168,6 +168,6 @@ F1 lists every command with its keys, and its search finds one by name or by key
 
 ## License
 
-Copyright (C) 2026 CodeCat04.
+Copyright (C) 2026 Joshua Anderson (andersmmg). Based on LoreCraft, Copyright (C) 2026 CodeCat04.
 
 Yunus is free software: you can redistribute it and/or modify it under the terms of the [GNU Affero General Public License, version 3](LICENSE), as published by the Free Software Foundation. It comes with no warranty. If you run a modified version for others over a network, the license asks you to offer them its source. Bundled spelling dictionaries, fonts, and name data keep their own licenses, listed in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
