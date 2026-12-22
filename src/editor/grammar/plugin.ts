@@ -15,6 +15,7 @@ interface BlockUpdate {
   from: number;
   to: number;
   ranges: GrammarLint[];
+  ignored: GrammarLint[];
 }
 
 type GrammarMeta = { updates: BlockUpdate[] } | { clear: true };
@@ -30,23 +31,37 @@ function makeDecoration(from: number, lint: GrammarLint): Decoration {
   );
 }
 
+function makeIgnoredDecoration(from: number, lint: GrammarLint): Decoration {
+  return Decoration.inline(
+    from + lint.from,
+    from + lint.to,
+    { class: "grammar-ignored" },
+    { grammarIgnored: true, lint, inclusiveStart: false, inclusiveEnd: false },
+  );
+}
+
 function applyUpdates(set: DecorationSet, doc: ProseNode, updates: BlockUpdate[]): DecorationSet {
   const stale: Decoration[] = [];
   const fresh: Decoration[] = [];
-  for (const { from, to, ranges } of updates) {
+  for (const { from, to, ranges, ignored } of updates) {
     stale.push(...set.find(from, to));
     for (const lint of ranges) fresh.push(makeDecoration(from, lint));
+    for (const lint of ignored) fresh.push(makeIgnoredDecoration(from, lint));
   }
   return set.remove(stale).add(doc, fresh);
 }
 
 function sameDecorations(set: DecorationSet, update: BlockUpdate): boolean {
   const current = set.find(update.from, update.to);
-  if (current.length !== update.ranges.length) return false;
-  const expected = new Set(
-    update.ranges.map((lint) => `${update.from + lint.from}:${update.from + lint.to}`),
-  );
-  return current.every((deco) => expected.has(`${deco.from}:${deco.to}`));
+  if (current.length !== update.ranges.length + update.ignored.length) return false;
+  const expected = new Set([
+    ...update.ranges.map((lint) => `show:${update.from + lint.from}:${update.from + lint.to}`),
+    ...update.ignored.map((lint) => `ignored:${update.from + lint.from}:${update.from + lint.to}`),
+  ]);
+  return current.every((deco) => {
+    const kind = deco.spec.grammarIgnored === true ? "ignored" : "show";
+    return expected.has(`${kind}:${deco.from}:${deco.to}`);
+  });
 }
 
 class GrammarView {
@@ -165,7 +180,7 @@ class GrammarView {
       }
       if (node.type.spec.code) {
         this.done.set(node, { version, count: 0 });
-        const update = { from, to, ranges: [] };
+        const update = { from, to, ranges: [], ignored: [] };
         if (!sameDecorations(set, update)) updates.push(update);
         return false;
       }
@@ -175,14 +190,17 @@ class GrammarView {
         unknown.add(text);
         return false;
       }
-      const ranges = found.filter(
-        (lint) =>
-          !grammarClient.isIgnored(lint.message) &&
-          lint.to <= text.length &&
-          !text.slice(lint.from, lint.to).includes(MASK),
-      );
-      this.done.set(node, { version, count: ranges.length });
-      const update = { from, to, ranges };
+      const ranges: GrammarLint[] = [];
+      const ignored: GrammarLint[] = [];
+      for (const lint of found) {
+        if (lint.to > text.length) continue;
+        const phrase = text.slice(lint.from, lint.to);
+        if (phrase.includes(MASK)) continue;
+        if (grammarClient.isPhraseIgnored(phrase)) ignored.push(lint);
+        else if (!grammarClient.isIgnored(lint.message)) ranges.push(lint);
+      }
+      this.done.set(node, { version, count: ranges.length + ignored.length });
+      const update = { from, to, ranges, ignored };
       if (!sameDecorations(set, update)) updates.push(update);
       return false;
     });
@@ -192,9 +210,11 @@ class GrammarView {
   }
 }
 
-function lintAt(view: EditorView, pos: number): GrammarTarget | null {
+function targetAt(view: EditorView, pos: number, ignored: boolean): GrammarTarget | null {
   const set = key.getState(view.state);
-  const decoration = set?.find(pos, pos, (spec) => spec.grammar === true)[0];
+  const decoration = set?.find(pos, pos, (spec) =>
+    ignored ? spec.grammarIgnored === true : spec.grammar === true,
+  )[0];
   if (!decoration) return null;
   const { from, to } = decoration;
   return {
@@ -202,6 +222,7 @@ function lintAt(view: EditorView, pos: number): GrammarTarget | null {
     to,
     text: view.state.doc.textBetween(from, to),
     lint: decoration.spec.lint as GrammarLint,
+    ignored,
   };
 }
 
@@ -227,9 +248,11 @@ export const grammarCheck = Extension.create({
           handleDOMEvents: {
             contextmenu: (view, event) => {
               if (!view.editable) return false;
-              const element = (event.target as HTMLElement | null)?.closest?.(".grammar-error");
+              const host = event.target as HTMLElement | null;
+              const error = host?.closest?.(".grammar-error");
+              const element = error ?? host?.closest?.(".grammar-ignored");
               if (!element) return false;
-              const target = lintAt(view, view.posAtDOM(element, 0));
+              const target = targetAt(view, view.posAtDOM(element, 0), !error);
               if (!target) return false;
               event.preventDefault();
               openGrammarMenu(view, target, event.clientX, event.clientY);

@@ -1,7 +1,11 @@
+import { listen } from "@tauri-apps/api/event";
+
 import { rpc } from "../../lib/rpc";
 import { grammarRuleChoices } from "../../lib/settings";
 import { useProjectLanguage, writingLanguage } from "../../state/language";
+import { useProject } from "../../state/project";
 import { useSettings } from "../../state/settings";
+import { IGNORED_PHRASES_META_KEY, parseIgnoredPhrases, serializeIgnoredPhrases } from "./ignored";
 
 export interface GrammarLint {
   from: number;
@@ -23,10 +27,13 @@ export interface GrammarRule {
 const ENGLISH = new Set(["en-US", "en-GB"]);
 const MAX_CACHED_BLOCKS = 20_000;
 
-class GrammarClient {
+export class GrammarClient {
   private cache = new Map<string, GrammarLint[]>();
   private queued = new Set<string>();
   private ignored = new Set<string>();
+  private ignoredPhrases = new Set<string>();
+  private phrasesLoad = 0;
+  private phrasesWrite = 0;
   private listeners = new Set<() => void>();
   private rulesList: GrammarRule[] | null = null;
   private rulesLoad: Promise<GrammarRule[]> | null = null;
@@ -46,6 +53,113 @@ class GrammarClient {
     };
     useProjectLanguage.subscribe(check);
     useSettings.subscribe(check);
+    this.watchProject();
+  }
+
+  private watchProject() {
+    let open = useProject.getState().status.open;
+    if (open) void this.loadIgnoredPhrases();
+    useProject.subscribe((state) => {
+      if (state.status.open === open) return;
+      open = state.status.open;
+      if (open) void this.loadIgnoredPhrases();
+      else this.resetIgnoredPhrases();
+    });
+    try {
+      void listen<{ entity: string }>("data://changed", (event) => {
+        const { entity } = event.payload;
+        if (entity === "all") {
+          this.resetIgnoredPhrases();
+          if (useProject.getState().status.open) void this.loadIgnoredPhrases();
+        } else if (entity === "meta" && useProject.getState().status.open) {
+          void this.loadIgnoredPhrases();
+        }
+      }).catch(() => {});
+    } catch {
+      // Not available outside the app
+    }
+  }
+
+  private resetIgnoredPhrases() {
+    this.phrasesLoad += 1;
+    if (this.ignoredPhrases.size === 0) return;
+    this.ignoredPhrases = new Set();
+    this.revision += 1;
+    this.notify();
+  }
+
+  async loadIgnoredPhrases(): Promise<void> {
+    this.phrasesLoad += 1;
+    const request = this.phrasesLoad;
+    const writes = this.phrasesWrite;
+    let list: string[] = [];
+    if (useProject.getState().status.open) {
+      try {
+        list = parseIgnoredPhrases(
+          await rpc<string | null>("project.getMeta", { key: IGNORED_PHRASES_META_KEY }),
+        );
+      } catch {
+        list = [];
+      }
+    }
+    if (request !== this.phrasesLoad || writes !== this.phrasesWrite) return;
+    const next = new Set(list);
+    if (
+      next.size === this.ignoredPhrases.size &&
+      [...next].every((p) => this.ignoredPhrases.has(p))
+    )
+      return;
+    this.ignoredPhrases = next;
+    this.revision += 1;
+    this.notify();
+  }
+
+  isPhraseIgnored(phrase: string): boolean {
+    return phrase.length > 0 && this.ignoredPhrases.has(phrase);
+  }
+
+  hasIgnoredPhrases(): boolean {
+    return this.ignoredPhrases.size > 0;
+  }
+
+  private async changeIgnoredPhrases(next: Set<string>): Promise<void> {
+    const previous = this.ignoredPhrases;
+    this.phrasesWrite += 1;
+    this.ignoredPhrases = next;
+    this.revision += 1;
+    this.notify();
+    try {
+      await rpc<boolean>("project.setMeta", {
+        key: IGNORED_PHRASES_META_KEY,
+        value: serializeIgnoredPhrases(next),
+      });
+    } catch (e) {
+      if (this.ignoredPhrases === next) {
+        this.ignoredPhrases = previous;
+        this.revision += 1;
+        this.notify();
+      }
+      throw e;
+    }
+  }
+
+  async ignorePhraseForProject(phrase: string): Promise<void> {
+    if (phrase.length === 0 || this.ignoredPhrases.has(phrase)) return;
+    const next = new Set(this.ignoredPhrases);
+    next.add(phrase);
+    await this.changeIgnoredPhrases(next);
+  }
+
+  async stopIgnoringPhraseForProject(phrase: string): Promise<void> {
+    if (!this.ignoredPhrases.has(phrase)) return;
+    const next = new Set(this.ignoredPhrases);
+    next.delete(phrase);
+    await this.changeIgnoredPhrases(next);
+  }
+
+  async clearIgnoredPhrasesForProject(): Promise<void> {
+    if (this.ignoredPhrases.size === 0) return;
+    await this.changeIgnoredPhrases(new Set());
   }
 
   isActive(): boolean {

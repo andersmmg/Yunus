@@ -11,6 +11,7 @@ export interface GrammarTarget {
   to: number;
   text: string;
   lint: GrammarLint;
+  ignored?: boolean;
 }
 
 let closeOpenMenu: (() => void) | null = null;
@@ -91,47 +92,87 @@ export function openGrammarMenu(view: EditorView, target: GrammarTarget, x: numb
 
   const message = document.createElement("div");
   message.className = "menu-label grammar-message";
-  message.textContent = target.lint.message;
-  menu.append(message, separator());
-
-  const { replacements, insertions } = target.lint;
-  if (replacements.length === 0 && insertions.length === 0 && !target.lint.remove) {
-    const none = document.createElement("div");
-    none.className = "menu-label";
-    none.textContent = t("No automatic fix");
-    menu.append(none);
-  }
-  for (const replacement of replacements) {
-    const label = target.lint.rule === "Spaces" ? t("Use one space") : replacement;
-    menu.append(item(label, () => replaceWith(replacement), "grammar-suggestion"));
-  }
-  for (const insertion of insertions) {
+  if (target.ignored) {
+    message.textContent = t("Ignored for this project");
+    menu.append(message, separator());
     menu.append(
-      item(
-        t("Insert “{text}”", { text: insertion }),
-        () => insertAfter(insertion),
-        "grammar-suggestion",
-      ),
-    );
-  }
-  if (target.lint.remove) menu.append(item(t("Remove these words"), remove));
-  menu.append(separator());
-  if (target.lint.rule) {
-    menu.append(
-      item(t("Disable rule “{rule}”", { rule: target.lint.rule }), () => {
+      item(t("Stop ignoring for this project"), () => {
         close();
-        grammarClient.setRuleEnabled(target.lint.rule, false).catch((e) => {
-          toast(t("Could not change the rule: {error}", { error: errorMessage(e) }), "error");
+        grammarClient.stopIgnoringPhraseForProject(target.text).catch((e) => {
+          toast(
+            t("Could not stop ignoring the phrase: {error}", { error: errorMessage(e) }),
+            "error",
+          );
         });
       }),
     );
+  } else {
+    message.textContent = target.lint.message;
+    menu.append(message, separator());
+
+    const { replacements, insertions } = target.lint;
+    if (replacements.length === 0 && insertions.length === 0 && !target.lint.remove) {
+      const none = document.createElement("div");
+      none.className = "menu-label";
+      none.textContent = t("No automatic fix");
+      menu.append(none);
+    }
+    for (const replacement of replacements) {
+      const label =
+        target.lint.rule === "Spaces" || target.lint.rule === "NoFrenchSpaces"
+          ? t("Use one space")
+          : replacement;
+      menu.append(item(label, () => replaceWith(replacement), "grammar-suggestion"));
+    }
+    for (const insertion of insertions) {
+      menu.append(
+        item(
+          t("Insert “{text}”", { text: insertion }),
+          () => insertAfter(insertion),
+          "grammar-suggestion",
+        ),
+      );
+    }
+    if (target.lint.remove) menu.append(item(t("Remove these words"), remove));
+    menu.append(separator());
+    if (target.lint.rule) {
+      menu.append(
+        item(t("Disable rule “{rule}”", { rule: target.lint.rule }), () => {
+          close();
+          grammarClient.setRuleEnabled(target.lint.rule, false).catch((e) => {
+            toast(t("Could not change the rule: {error}", { error: errorMessage(e) }), "error");
+          });
+        }),
+      );
+    }
+    menu.append(
+      item(t("Ignore for this project"), () => {
+        close();
+        grammarClient.ignorePhraseForProject(target.text).catch((e) => {
+          toast(t("Could not ignore the phrase: {error}", { error: errorMessage(e) }), "error");
+        });
+      }),
+    );
+    menu.append(
+      item(t("Ignore in this session"), () => {
+        close();
+        grammarClient.ignore(target.lint.message);
+      }),
+    );
+    if (grammarClient.hasIgnoredPhrases()) {
+      menu.append(
+        item(t("Clear ignored phrases for this project"), () => {
+          close();
+          grammarClient.clearIgnoredPhrasesForProject().catch((e) => {
+            toast(
+              t("Could not clear ignored phrases: {error}", { error: errorMessage(e) }),
+              "error",
+            );
+          });
+        }),
+      );
+    }
   }
-  menu.append(
-    item(t("Ignore in this session"), () => {
-      close();
-      grammarClient.ignore(target.lint.message);
-    }),
-  );
 
   const items = () => [...menu.querySelectorAll<HTMLButtonElement>("button")];
 

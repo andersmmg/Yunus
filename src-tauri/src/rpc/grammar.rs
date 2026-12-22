@@ -253,6 +253,17 @@ mod tests {
     }
 
     #[test]
+    fn french_spaces_are_fixed_with_a_single_one() {
+        let (engine, _host, _dir) = Engine::for_test();
+        let found = lints(&engine, "Hello.  World.");
+        let spaces = found
+            .iter()
+            .find(|lint| lint["rule"] == "NoFrenchSpaces")
+            .expect("the French spaces rule");
+        assert_eq!(spaces["replacements"], json!([" "]));
+    }
+
+    #[test]
     fn repeated_words_are_left_to_the_prose_checks() {
         let (engine, _host, _dir) = Engine::for_test();
         assert!(curated_config().has_rule("RepeatedWords"));
