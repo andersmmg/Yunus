@@ -8,10 +8,13 @@
  * Read them with `getEras()` wherever dates are put in order.
  *
  * A project can also name its months, as `{ months: [{ name, days }] }`. Then "15 Frostmoot
- * 312", "Frostmoot 312" and "15 Frostmoot 312 AE" are understood too, and sort exactly where
- * "312-04-15" would if Frostmoot is the fourth month. Read both with `getDateContext()`, or
- * just use `getEras()`: the list it returns brings the calendar along, so `parseStoryDate(text,
- * await getEras())` reads the project's months. Pass a calendar, or null, to say otherwise.
+ * 312", "Frostmoot 15th 312", "312 Frostmoot 15" and "15 Frostmoot 312 AE" are understood
+ * too, and sort exactly where "312-04-15" would if Frostmoot is the fourth month. The parts
+ * can come in any order, and a day can be plain digits, an ordinal with a suffix or a
+ * spelled-out ordinal such as "thirteenth". Two plain numbers pick the larger for the year,
+ * unless an era is attached to one. Read both with `getDateContext()`, or just use
+ * `getEras()`: the list it returns brings the calendar along, so `parseStoryDate(text, await
+ * getEras())` reads the project's months. Pass a calendar, or null, to say otherwise.
  *
  * A project without its own months uses the everyday ones, so "Thursday, October 13, 2022",
  * "13 Oct 2022" and "October 2022" sort exactly where "2022-10-13" would. A weekday in front
@@ -178,7 +181,10 @@ function monthNamesFor(calendar: Calendar | null): MonthNames {
   if (calendar?.months.length) {
     return {
       months: calendar.months,
-      names: calendar.months.map((month, index) => ({ name: month.name.toLowerCase(), index })),
+      names: calendar.months.map((month, index) => ({
+        name: month.name.replace(/\s+/g, " ").trim().toLowerCase(),
+        index,
+      })),
       everyday: false,
     };
   }
@@ -235,9 +241,9 @@ function numericParts(text: string, era: Era | undefined): StoryDateParts | null
   };
 }
 
-const DAY_FIRST = /^(?:the\s+)?(\d{1,2})(?:st|nd|rd|th)?\s+(?:of\s+)?/i;
+const DAY_FIRST = /^(?:the\s+)?(\d+)(?:st|nd|rd|th)?\s+(?:of\s+)?/i;
 /** "15, 312", or "15 312" when a year follows, so that "Frostmoot 15 AE" is still the year 15. */
-const DAY_AFTER_MONTH = /^(\d{1,2})(?:st|nd|rd|th)?(?:\s*,\s*|\s+(?=-?\d))/i;
+const DAY_AFTER_MONTH = /^(\d+)(?:st|nd|rd|th)?(?:\s*,\s*|\s+(?=-?\d))/i;
 
 /** The month a text starts with. A longer name wins, so "Frostmoot" is not read as "Frost". */
 function monthAtStart(lower: string, names: MonthName[]): MonthName | null {
@@ -251,33 +257,338 @@ function monthAtStart(lower: string, names: MonthName[]): MonthName | null {
   return best;
 }
 
-/** Reads "15 Frostmoot 312", "Frostmoot 312" and "Frostmoot 15, 312", with an era on the year. */
-function namedParts(text: string, eras: Era[], names: MonthNames): StoryDateParts | null {
-  const lower = text.replace(/\s+/g, " ").trim().toLowerCase();
-  const lead = DAY_FIRST.exec(lower);
-  const afterDay = lead ? lower.slice(lead[0].length) : lower;
-  const found = monthAtStart(afterDay, names.names);
-  if (!found) return null;
-  const index = found.index;
-  const month = names.months[index];
+/** English number words used by spelled-out ordinals such as "thirteenth" and "one hundred third". */
+const CARDINAL_ONES: Record<string, number> = {
+  one: 1,
+  two: 2,
+  three: 3,
+  four: 4,
+  five: 5,
+  six: 6,
+  seven: 7,
+  eight: 8,
+  nine: 9,
+  ten: 10,
+  eleven: 11,
+  twelve: 12,
+  thirteen: 13,
+  fourteen: 14,
+  fifteen: 15,
+  sixteen: 16,
+  seventeen: 17,
+  eighteen: 18,
+  nineteen: 19,
+};
+const CARDINAL_TENS: Record<string, number> = {
+  twenty: 20,
+  thirty: 30,
+  forty: 40,
+  fifty: 50,
+  sixty: 60,
+  seventy: 70,
+  eighty: 80,
+  ninety: 90,
+};
+const ORDINAL_ONES: Record<string, number> = {
+  first: 1,
+  second: 2,
+  third: 3,
+  fourth: 4,
+  fifth: 5,
+  sixth: 6,
+  seventh: 7,
+  eighth: 8,
+  ninth: 9,
+  tenth: 10,
+  eleventh: 11,
+  twelfth: 12,
+  thirteenth: 13,
+  fourteenth: 14,
+  fifteenth: 15,
+  sixteenth: 16,
+  seventeenth: 17,
+  eighteenth: 18,
+  nineteenth: 19,
+};
+const ORDINAL_TENS: Record<string, number> = {
+  twentieth: 20,
+  thirtieth: 30,
+  fortieth: 40,
+  fiftieth: 50,
+  sixtieth: 60,
+  seventieth: 70,
+  eightieth: 80,
+  ninetieth: 90,
+};
 
-  let rest = afterDay.slice(found.name.length).replace(/^[\s,.]+/, "");
-  let day = lead ? Number(lead[1]) : 0;
-  if (!lead) {
-    const trailing = DAY_AFTER_MONTH.exec(rest);
-    if (trailing) {
-      day = Number(trailing[1]);
-      if (day === 0) return null;
-      rest = rest.slice(trailing[0].length);
+function parseOrdinalUnder100(words: string[]): number | null {
+  if (words.length === 1) {
+    const word = words[0]!;
+    return ORDINAL_ONES[word] ?? ORDINAL_TENS[word] ?? null;
+  }
+  if (words.length === 2) {
+    const tens = CARDINAL_TENS[words[0]!];
+    const ones = ORDINAL_ONES[words[1]!];
+    if (tens !== undefined && ones !== undefined) return tens + ones;
+  }
+  return null;
+}
+
+function parseOrdinalWords(words: string[]): number | null {
+  if (words.length === 0) return null;
+  const first = words[0]!;
+  if (first === "hundredth" && words.length === 1) return 100;
+  if (words.length >= 2 && (words[1] === "hundred" || words[1] === "hundredth")) {
+    const multiplier = first === "a" ? 1 : CARDINAL_ONES[first];
+    if (multiplier === undefined) return null;
+    if (words[1] === "hundredth") return words.length === 2 ? multiplier * 100 : null;
+    const rest = words[2] === "and" ? words.slice(3) : words.slice(2);
+    if (rest.length === 0) return null;
+    const tail = parseOrdinalUnder100(rest);
+    return tail === null ? null : multiplier * 100 + tail;
+  }
+  return parseOrdinalUnder100(words);
+}
+
+/** Reads a spelled-out ordinal at a position, such as "tenth", "twenty-first" or "one hundred third". */
+function ordinalWordsAt(text: string, pos: number): { value: number; end: number } | null {
+  const words: string[] = [];
+  const ends: number[] = [];
+  let i = pos;
+  const letter = /\p{L}/u;
+  while (words.length < 6 && i < text.length && letter.test(text[i]!)) {
+    const start = i;
+    while (i < text.length && letter.test(text[i]!)) i += 1;
+    words.push(text.slice(start, i));
+    ends.push(i);
+    if (i >= text.length) break;
+    if (text[i] === "-") {
+      i += 1;
+      continue;
     }
-  } else if (day === 0) {
+    if (text[i] === " ") {
+      let j = i;
+      while (j < text.length && text[j] === " ") j += 1;
+      if (j < text.length && letter.test(text[j]!)) {
+        i = j;
+        continue;
+      }
+    }
+    break;
+  }
+  for (let count = words.length; count >= 1; count -= 1) {
+    const value = parseOrdinalWords(words.slice(0, count));
+    if (value !== null) return { value, end: ends[count - 1]! };
+  }
+  return null;
+}
+
+interface MonthMatch {
+  name: string;
+  index: number;
+  month: CalendarMonth;
+}
+
+interface EraMatch {
+  name: string;
+  era: Era;
+}
+
+type NamedToken =
+  | { kind: "month"; index: number; month: CalendarMonth; start: number; end: number }
+  | { kind: "era"; era: Era }
+  | { kind: "day"; value: number }
+  | { kind: "number"; value: number };
+
+function nameEnds(text: string, end: number): boolean {
+  const after = text[end];
+  return after === undefined || /[\s,.]/.test(after);
+}
+
+function monthAt(text: string, pos: number, names: MonthNames): MonthMatch | null {
+  let best: MonthMatch | null = null;
+  for (const candidate of names.names) {
+    if (!text.startsWith(candidate.name, pos)) continue;
+    const end = pos + candidate.name.length;
+    if (!nameEnds(text, end)) continue;
+    if (!best || candidate.name.length > best.name.length) {
+      best = {
+        name: candidate.name,
+        index: candidate.index,
+        month: names.months[candidate.index]!,
+      };
+    }
+  }
+  return best;
+}
+
+function eraAt(text: string, pos: number, eras: Era[]): EraMatch | null {
+  let best: EraMatch | null = null;
+  for (const era of eras) {
+    const name = era.name.replace(/\s+/g, " ").trim().toLowerCase();
+    if (!name || !text.startsWith(name, pos)) continue;
+    if (!nameEnds(text, pos + name.length)) continue;
+    if (!best || name.length > best.name.length) best = { name, era };
+  }
+  return best;
+}
+
+/** Splits a named date into tokens, in any order, or returns null for anything it cannot read. */
+function tokensOfNamed(input: string, eras: Era[], names: MonthNames): NamedToken[] | null {
+  const text = input.replace(/\s+/g, " ").trim().toLowerCase();
+  if (!text) return null;
+  const tokens: NamedToken[] = [];
+  let pos = 0;
+  while (pos < text.length) {
+    const ch = text[pos]!;
+    if (/[\s,.]/.test(ch)) {
+      pos += 1;
+      continue;
+    }
+    const month = monthAt(text, pos, names);
+    const era = eraAt(text, pos, eras);
+    if (month && (!era || month.name.length >= era.name.length)) {
+      const end = pos + month.name.length;
+      tokens.push({ kind: "month", index: month.index, month: month.month, start: pos, end });
+      pos = end;
+      continue;
+    }
+    if (era) {
+      tokens.push({ kind: "era", era: era.era });
+      pos += era.name.length;
+      continue;
+    }
+    const ordinal = ordinalWordsAt(text, pos);
+    if (ordinal) {
+      tokens.push({ kind: "day", value: ordinal.value });
+      pos = ordinal.end;
+      continue;
+    }
+    const number = /^(-?)(\d+)(st|nd|rd|th)?/.exec(text.slice(pos));
+    if (number) {
+      const end = pos + number[0].length;
+      const after = text[end];
+      if (after === undefined || !/[\p{L}\p{N}]/u.test(after)) {
+        if (number[3]) {
+          if (number[1]) return null;
+          tokens.push({ kind: "day", value: Number(number[2]) });
+        } else {
+          tokens.push({ kind: "number", value: Number(`${number[1]}${number[2]}`) });
+        }
+        pos = end;
+        continue;
+      }
+    }
+    const word = /^\p{L}+/u.exec(text.slice(pos))?.[0];
+    if (word) {
+      const end = pos + word.length;
+      if (word === "the" || word === "year") {
+        pos = end;
+        continue;
+      }
+      if (word === "of" || word === "in") {
+        let look = end;
+        while (look < text.length && /[\s,.]/.test(text[look]!)) look += 1;
+        const yearWord = text.startsWith("year", look) && nameEnds(text, look + 4);
+        if (monthAt(text, look, names) || yearWord) {
+          pos = end;
+          continue;
+        }
+        return null;
+      }
+    }
     return null;
   }
-  if (day > month!.days) return null;
+  return tokens;
+}
 
-  const { era, rest: yearText } = splitEra(rest, eras);
-  const year = /^(?:year\s+)?(-?\d+)$/.exec(yearText);
-  return year ? { year: eraYear(Number(year[1]), era), month: index + 1, day } : null;
+interface NamedReading {
+  monthToken: Extract<NamedToken, { kind: "month" }>;
+  day: number;
+  dayGiven: boolean;
+  year: number;
+}
+
+function readNamedTokens(tokens: NamedToken[]): NamedReading | null {
+  const monthTokens = tokens.filter(
+    (token): token is Extract<NamedToken, { kind: "month" }> => token.kind === "month",
+  );
+  if (monthTokens.length !== 1) return null;
+  const monthToken = monthTokens[0]!;
+  const eraTokens = tokens.filter(
+    (token): token is Extract<NamedToken, { kind: "era" }> => token.kind === "era",
+  );
+  if (eraTokens.length > 1) return null;
+  const era = eraTokens[0]?.era;
+  const explicitDays = tokens.filter(
+    (token): token is Extract<NamedToken, { kind: "day" }> => token.kind === "day",
+  );
+  if (explicitDays.length > 1) return null;
+  const numbers = tokens.filter(
+    (token): token is Extract<NamedToken, { kind: "number" }> => token.kind === "number",
+  );
+
+  let day = 0;
+  let dayGiven = false;
+  let year: number;
+  if (explicitDays.length === 1) {
+    if (numbers.length > 1) return null;
+    day = explicitDays[0]!.value;
+    dayGiven = true;
+    year = numbers.length === 1 ? numbers[0]!.value : 0;
+  } else if (numbers.length === 0) {
+    return null;
+  } else if (numbers.length === 1) {
+    year = numbers[0]!.value;
+  } else if (numbers.length === 2) {
+    const [first, second] = numbers as [(typeof numbers)[number], (typeof numbers)[number]];
+    let yearToken: (typeof numbers)[number] | null = null;
+    if (first.value < 0 && second.value >= 0) yearToken = first;
+    else if (second.value < 0 && first.value >= 0) yearToken = second;
+    else if (second.value === 0 && first.value > 0) yearToken = second;
+    else if (eraTokens[0]) {
+      const at = tokens.indexOf(eraTokens[0]);
+      const before = tokens[at - 1];
+      const after = tokens[at + 1];
+      const shortName = eraTokens[0].era.name.trim().length <= 4;
+      if (before?.kind === "number" && shortName) yearToken = before;
+      else if (after?.kind === "number") {
+        if (at === 0 && !shortName) yearToken = first.value <= second.value ? first : second;
+        else yearToken = after;
+      } else if (before?.kind === "number") {
+        yearToken = before;
+      }
+    }
+    if (!yearToken) yearToken = first.value > second.value ? first : second;
+    const other = yearToken === first ? second : first;
+    year = yearToken.value;
+    day = other.value;
+    dayGiven = true;
+  } else {
+    return null;
+  }
+
+  return {
+    monthToken,
+    day,
+    dayGiven,
+    year: era ? eraYear(year, era) : year,
+  };
+}
+
+/** Reads named dates in any part order, with any ordinal day and with an era on the year. */
+function namedParts(text: string, eras: Era[], names: MonthNames): StoryDateParts | null {
+  const tokens = tokensOfNamed(text, eras, names);
+  if (!tokens) return null;
+  const reading = readNamedTokens(tokens);
+  if (!reading) return null;
+  const month = reading.monthToken.month;
+  if (reading.dayGiven && (reading.day < 1 || reading.day > month.days)) return null;
+  return {
+    year: reading.year,
+    month: reading.monthToken.index + 1,
+    day: reading.dayGiven ? reading.day : 0,
+  };
 }
 
 /**
@@ -397,8 +708,36 @@ export function yearsBetween(
 
 /** What is wrong with a date that seems to use a calendar month. Null if it does not seem to. */
 function explainMonthDate(text: string, eras: Era[], names: MonthNames): string | null {
-  const tidy = text.replace(/\s+/g, " ");
+  const tidy = text.replace(/\s+/g, " ").trim();
   const lower = tidy.toLowerCase();
+  const tokens = tokensOfNamed(tidy, eras, names);
+  if (tokens) {
+    const reading = readNamedTokens(tokens);
+    if (reading) {
+      const label = names.everyday
+        ? tidy.slice(reading.monthToken.start, reading.monthToken.end)
+        : reading.monthToken.month.name;
+      if (reading.dayGiven && (reading.day < 1 || reading.day > reading.monthToken.month.days)) {
+        const days = reading.monthToken.month.days;
+        return days === 1
+          ? t("{month} has 1 day, so it has no day {day}.", { month: label, day: reading.day })
+          : t("{month} has {days} days, so it has no day {day}.", {
+              month: label,
+              days,
+              day: reading.day,
+            });
+      }
+      return null;
+    }
+    const months = tokens.filter((token) => token.kind === "month");
+    if (tokens.length === 1 && months.length === 1) {
+      const token = months[0]!;
+      if (token.kind === "month") {
+        const label = names.everyday ? tidy.slice(token.start, token.end) : token.month.name;
+        return t('Add a year, as in "{month} 312".', { month: label });
+      }
+    }
+  }
   const lead = DAY_FIRST.exec(lower);
   const afterDay = lead ? lower.slice(lead[0].length) : lower;
   const found = monthAtStart(afterDay, names.names);
@@ -501,6 +840,21 @@ function twoDigits(value: number): string {
   return String(value).padStart(2, "0");
 }
 
+function ordinalSuffix(value: number): string {
+  const lastTwo = Math.abs(value) % 100;
+  if (lastTwo >= 11 && lastTwo <= 14) return "th";
+  switch (Math.abs(value) % 10) {
+    case 1:
+      return "st";
+    case 2:
+      return "nd";
+    case 3:
+      return "rd";
+    default:
+      return "th";
+  }
+}
+
 /**
  * Writes a sort key as a date, using the project's month names where it can. What this
  * writes reads back to the same sort key.
@@ -514,7 +868,9 @@ export function formatStoryDate(
   if (month === 0 && day === 0) return formatStoryYear(year, eras);
   const named = calendarFor(eras, calendar)?.months[month - 1];
   if (named && day <= named.days) {
-    return `${day > 0 ? `${day} ` : ""}${named.name} ${formatStoryYear(year, eras)}`;
+    // An ordinal keeps the day from being read as the year when the day is the larger number.
+    const writtenDay = day > year ? `${day}${ordinalSuffix(day)}` : String(day);
+    return `${day > 0 ? `${writtenDay} ` : ""}${named.name} ${formatStoryYear(year, eras)}`;
   }
   const within = `-${twoDigits(month)}${day > 0 ? `-${twoDigits(day)}` : ""}`;
   const written = eraForYear(year, eras);

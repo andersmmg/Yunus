@@ -96,6 +96,177 @@ describe("named months", () => {
     expect(parseStoryDate("5 Frostmoots 312", [], calendar)).toBeNull();
   });
 
+  it("reads the date parts in any order", () => {
+    const expected = parseStoryDate("312-04-15");
+    for (const written of [
+      "15 Frostmoot 312",
+      "Frostmoot 15th 312",
+      "Frostmoot 15 312",
+      "312 Frostmoot 15",
+      "15 312 Frostmoot",
+      "Frostmoot 15th, 312",
+    ]) {
+      expect(parseStoryDate(written, [], calendar), written).toBe(expected);
+    }
+    expect(parseStoryDateParts("Frostmoot 15 312", [], calendar)).toEqual({
+      year: 312,
+      month: 4,
+      day: 15,
+    });
+  });
+
+  it("reads ordinal suffixes and spelled-out ordinals as the day", () => {
+    const expected = parseStoryDate("312-04-13");
+    for (const written of [
+      "13th Frostmoot 312",
+      "Frostmoot 13th 312",
+      "the thirteenth of Frostmoot, 312",
+      "Frostmoot thirteenth 312",
+      "312 Frostmoot 13th",
+    ]) {
+      expect(parseStoryDate(written, [], calendar), written).toBe(expected);
+    }
+    expect(parseStoryDateParts("21st Frostmoot 312", [], calendar)?.day).toBe(21);
+    expect(parseStoryDateParts("Frostmoot 22nd 312", [], calendar)?.day).toBe(22);
+    expect(parseStoryDate("Frostmoot 15th 3", [], calendar)).toBe(
+      parseStoryDate("3-04-15", [], calendar),
+    );
+    expect(parseStoryDate("Frostmoot 10th 312", [], calendar)).toBe(
+      parseStoryDate("312-04-10", [], calendar),
+    );
+    expect(parseStoryDate("Frostmoot tenth 312", [], calendar)).toBe(
+      parseStoryDate("312-04-10", [], calendar),
+    );
+    expect(parseStoryDateParts("Frostmoot twenty-first 312", [], calendar)?.day).toBe(21);
+  });
+
+  it("lets the larger plain number be the year, and uses eras to settle it", () => {
+    expect(parseStoryDate("Frostmoot 10 12", [], calendar)).toBe(
+      parseStoryDate("12-04-10", [], calendar),
+    );
+    expect(parseStoryDate("10 Frostmoot 12", [], calendar)).toBe(
+      parseStoryDate("12-04-10", [], calendar),
+    );
+    expect(parseStoryDate("Frostmoot 15 Third Age 3", eras, calendar)).toBeCloseTo(5003.0415, 8);
+    expect(parseStoryDate("15 Frostmoot 3 AE", eras, calendar)).toBe(
+      parseStoryDate("3-04-15", [], calendar),
+    );
+    expect(parseStoryDate("Frostmoot 3 AE 15", eras, calendar)).toBe(
+      parseStoryDate("3-04-15", [], calendar),
+    );
+    expect(parseStoryDate("Frostmoot 15 3 BE", eras, calendar)).toBe(
+      parseStoryDate("3-04-15 BE", eras),
+    );
+    expect(parseStoryDate("Frostmoot 20 Third Age 3", eras, calendar)).toBeCloseTo(5003.042, 8);
+  });
+
+  it("keeps a year optional when an ordinal gives the day", () => {
+    expect(parseStoryDateParts("Frostmoot 15th", [], calendar)).toEqual({
+      year: 0,
+      month: 4,
+      day: 15,
+    });
+    expect(parseStoryDateParts("the tenth of Frostmoot", [], calendar)).toEqual({
+      year: 0,
+      month: 4,
+      day: 10,
+    });
+  });
+
+  it("reads days longer than 31 when the month has them", () => {
+    const long: Calendar = {
+      months: [
+        { name: "Blooming", days: 60 },
+        { name: "Harvest", days: 30 },
+        { name: "Ice", days: 20 },
+      ],
+    };
+    expect(parseStoryDateParts("45 Blooming 312", [], long)).toEqual({
+      year: 312,
+      month: 1,
+      day: 45,
+    });
+    expect(parseStoryDate("forty-fifth Blooming 312", [], long)).toBe(
+      parseStoryDate("Blooming 45th 312", [], long),
+    );
+    expect(parseStoryDate("Blooming sixty-first 312", [], long)).toBeNull();
+    expect(parseStoryDate("61 Blooming 312", [], long)).toBeNull();
+    expect(parseStoryDate("103rd Blooming 312", [], long)).toBeNull();
+    expect(parseStoryDate("one hundred third Blooming 312", [], long)).toBeNull();
+    expect(explainStoryDate("103rd Blooming 312", [], long)).toBe(
+      "Blooming has 60 days, so it has no day 103.",
+    );
+    expect(parseStoryDate("Ice 21 312", [], long)).toBeNull();
+    expect(parseStoryDate("Harvest 31 312", [], long)).toBeNull();
+    const huge: Calendar = { months: [{ name: "Blooming", days: 120 }] };
+    expect(parseStoryDateParts("103rd Blooming 312", [], huge)).toEqual({
+      year: 312,
+      month: 1,
+      day: 103,
+    });
+    expect(parseStoryDateParts("one hundred third Blooming 312", [], huge)).toEqual({
+      year: 312,
+      month: 1,
+      day: 103,
+    });
+    expect(parseStoryDate("121st Blooming 312", [], huge)).toBeNull();
+  });
+
+  it("reads the Blooming, Harvest and Ice example in either order", () => {
+    const months: Calendar = {
+      months: [
+        { name: "Blooming", days: 30 },
+        { name: "Harvest", days: 30 },
+        { name: "Ice", days: 30 },
+      ],
+    };
+    const expected = parseStoryDate("312-01-15");
+    expect(parseStoryDate("15 Blooming 312", [], months)).toBe(expected);
+    expect(parseStoryDate("Blooming 15th 312", [], months)).toBe(expected);
+    expect(parseStoryDate("312, Blooming 15", [], months)).toBe(expected);
+    expect(parseStoryDate("15th 312 Blooming", [], months)).toBe(expected);
+    expect(parseStoryDate("15 harvest 312", [], months)).toBe(parseStoryDate("312-02-15"));
+    expect(parseStoryDate("Ice fifteenth 312", [], months)).toBe(parseStoryDate("312-03-15"));
+  });
+
+  it("ignores filler words around date parts", () => {
+    const months: Calendar = {
+      months: [
+        { name: "Blooming", days: 30 },
+        { name: "Harvest", days: 30 },
+        { name: "Ice", days: 30 },
+      ],
+    };
+    const expected = parseStoryDate("10-03-13", [], months);
+    for (const written of [
+      "Ice 13th of year 10",
+      "13th of Ice, year 10",
+      "Ice 13th, year 10",
+      "the 13th of Ice in year 10",
+      "year 10 Ice 13th",
+    ]) {
+      expect(parseStoryDate(written, [], months), written).toBe(expected);
+    }
+    expect(parseStoryDateParts("Ice 13th of year 10", [], months)).toEqual({
+      year: 10,
+      month: 3,
+      day: 13,
+    });
+    expect(parseStoryDate("Ice 13th of year 10 AE", eras, months)).toBe(expected);
+    expect(parseStoryDate("Ice 13th of year Third Age 3", eras, months)).toBeCloseTo(5003.0313, 8);
+  });
+
+  it("keeps plain year text and month or era matching working", () => {
+    expect(parseStoryDate("Year 10")).toBe(10);
+    expect(parseStoryDate("Year 10", [], calendar)).toBe(10);
+    expect(parseStoryDate("Year 10 AE", eras, calendar)).toBe(10);
+    expect(parseStoryDate("Third Age 3", eras, calendar)).toBeCloseTo(5003, 8);
+    expect(parseStoryDate("Frostmoot Year 10", [], calendar)).toBe(
+      parseStoryDate("10-04", [], calendar),
+    );
+    expect(parseStoryDate("Frostmoot of 312", [], calendar)).toBeNull();
+  });
+
   it("understands the other common ways of writing one", () => {
     const expected = parseStoryDate("312-04-15");
     for (const written of [
@@ -150,7 +321,6 @@ describe("returning null rather than guessing", () => {
   it("refuses what is not a date", () => {
     for (const text of [
       "Frostmoot",
-      "15 Frostmoot",
       "15 Nomonth 312",
       "Nomonth 312",
       "Frostmoot of 312",
@@ -294,7 +464,6 @@ describe("explainStoryDate with a calendar", () => {
     expect(explainStoryDate("31 Frostmoot 312", [], calendar)).toContain("Frostmoot has 30 days");
     expect(explainStoryDate("15 Nomonth 312", [], calendar)).toContain('"Nomonth" is not a month');
     expect(explainStoryDate("Frostmoot", [], calendar)).toContain("Add a year");
-    expect(explainStoryDate("15 Frostmoot", [], calendar)).toContain("Add a year");
   });
 
   it("allows for a mistyped month or era", () => {
