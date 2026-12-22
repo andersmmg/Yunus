@@ -9,6 +9,7 @@ import { registerHelp } from "../help";
 import { registerFind } from "../editor/find";
 import { registerAutocomplete } from "../editor/autocomplete";
 import { registerMakePage } from "../editor/makePage";
+import { registerSpecialCharacters } from "../editor/specialCharacters";
 import { registerInbox } from "../inbox";
 import { registerSupport } from "../support";
 import { registerMeaning } from "../meaning";
@@ -39,6 +40,7 @@ export function registerModules() {
   registerFind();
   registerAutocomplete();
   registerMakePage();
+  registerSpecialCharacters();
   registerInbox();
   registerSupport();
   registerNotes();

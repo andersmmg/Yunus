@@ -219,9 +219,9 @@ function isTextField(target: EventTarget | null): boolean {
   ].includes(el.type);
 }
 
-/** Routes key presses to commands. Call once at startup. */
-export function startShortcuts() {
-  window.addEventListener("keydown", (e) => {
+/** Routes key presses to commands on the way down, before an editor or control handles them. */
+export function startShortcuts(): () => void {
+  const onKey = (e: KeyboardEvent) => {
     // Ctrl+U is underline when typing in the editor, not "view source".
     const inEditor = (e.target as HTMLElement | null)?.closest?.(".ProseMirror");
     const pressed = eventShortcut(e);
@@ -230,11 +230,14 @@ export function startShortcuts() {
     if (command) {
       e.preventDefault();
       e.stopPropagation();
+      e.stopImmediatePropagation();
       void command.run();
       return;
     }
     if (BLOCKED.has(pressed) && !(inEditor && pressed === "ctrl+u")) e.preventDefault();
-  });
+  };
+  window.addEventListener("keydown", onKey, true);
+  return () => window.removeEventListener("keydown", onKey, true);
 }
 
 const draggingTab = () => document.documentElement.classList.contains("tab-dragging");
