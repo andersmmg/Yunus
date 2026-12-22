@@ -41,25 +41,28 @@ export function BookFormatField({
     setFormat(next);
     onFormatChange?.(next);
     void saveBookFormat(bookId, next).catch((e) =>
-      toast(t("Could not save the book settings: {reason}", { reason: errorMessage(e) }), "error"),
+      toast(
+        t("Could not save the book settings: {reason}", {
+          reason: errorMessage(e),
+        }),
+        "error",
+      ),
     );
   };
 
   return (
-    <div className="book-format">
-      <label className="field">
-        <span className="field-label">{t("Format")}</span>
-        <select
-          className="select"
-          aria-label={t("Format")}
-          value={format}
-          onChange={(e) => change(e.target.value === "screenplay" ? "screenplay" : "prose")}
-        >
-          <option value="prose">{t("Prose")}</option>
-          <option value="screenplay">{t("Screenplay")}</option>
-        </select>
-      </label>
-    </div>
+    <label className="field">
+      <span className="field-label">{t("Format")}</span>
+      <select
+        className="select"
+        aria-label={t("Format")}
+        value={format}
+        onChange={(e) => change(e.target.value === "screenplay" ? "screenplay" : "prose")}
+      >
+        <option value="prose">{t("Prose")}</option>
+        <option value="screenplay">{t("Screenplay")}</option>
+      </select>
+    </label>
   );
 }
 

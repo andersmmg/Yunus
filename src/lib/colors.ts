@@ -8,18 +8,10 @@ export const COVER_COLORS = [
   "#b91c1c",
   "#ea580c",
   "#ca8a04",
-  "#65a30d",
   "#16a34a",
   "#0d9488",
-  "#0891b2",
   "#2563eb",
-  "#4f46e5",
   "#7c3aed",
-  "#c026d3",
-  "#db2777",
-  "#78350f",
-  "#57534e",
-  "#1e293b",
 ] as const;
 
 /** Whether this is a six-digit hex color, with the leading # */

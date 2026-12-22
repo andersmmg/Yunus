@@ -86,6 +86,13 @@ const TITLE_PAGE_KEYS = new Set([
 
 const TITLE_PAGE_LINE = /^([^:\n]+?)\s*:\s*(.*)$/u;
 
+/** Title page keys that have a field of their own on a book. */
+const BOOK_TITLE_PAGE_KEYS = new Set(["title", "author", "authors", "copyright"]);
+
+function isBookTitlePageKey(key: string): boolean {
+  return BOOK_TITLE_PAGE_KEYS.has(titlePageKey(key));
+}
+
 interface InlineToken {
   kind: "text" | "delim";
   text: string;
@@ -260,6 +267,46 @@ export function formatFountainTitlePage(fields: FountainTitlePageField[]): strin
     for (const line of rest) lines.push(line ? `    ${line}` : "");
   }
   return lines.join("\n");
+}
+
+/** The stored title page lines that are not read into fields on a book, as plain text. */
+export function formatFountainMetadata(fields: FountainTitlePageField[]): string {
+  return formatFountainTitlePage(
+    fields.filter((field) => !isBookTitlePageKey(String(field?.key ?? "").trim())),
+  );
+}
+
+/** Reads plain `Key: value` title page metadata, leaving out book fields such as title. */
+export function parseFountainMetadata(input: string): FountainTitlePageField[] {
+  const lines = input.replace(/\r\n?/g, "\n").split("\n");
+  const fields: FountainTitlePageField[] = [];
+  let current: FountainTitlePageField | null = null;
+  let blank = false;
+  for (const raw of lines) {
+    if (!raw.trim()) {
+      blank = current !== null;
+      continue;
+    }
+    const continued = /^[ \t]/.test(raw);
+    const match = continued ? null : TITLE_PAGE_LINE.exec(raw.trim());
+    if (match) {
+      const key = match[1]!.trim();
+      if (isBookTitlePageKey(key)) {
+        current = null;
+      } else {
+        current = { key, value: (match[2] ?? "").trim() };
+        fields.push(current);
+      }
+    } else if (current) {
+      const text = raw.trim();
+      if (blank && current.value) current.value += "\n";
+      current.value = current.value ? `${current.value}\n${text}` : text;
+    }
+    blank = false;
+  }
+  return fields
+    .map((field) => ({ key: field.key, value: plainFountainText(field.value).trim() }))
+    .filter((field) => field.key && field.value);
 }
 
 export function titlePageFieldsForBook(

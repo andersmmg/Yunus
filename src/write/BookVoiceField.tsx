@@ -7,6 +7,9 @@ import { t } from "../lib/i18n";
 import { errorMessage } from "../lib/rpc";
 import { toast } from "../shell/toasts";
 import { useLocale } from "../state/language";
+import { choiceLabel } from "../writingStyles/choices";
+import { loadGuideAfterSaves } from "../writingStyles/store";
+import type { StyleGuide } from "../writingStyles/types";
 import {
   loadBookVoice,
   POV_OPTIONS,
@@ -19,10 +22,18 @@ import {
   type BookVoice,
 } from "./bookVoice";
 
+function projectChoice(value: string | undefined): string | null {
+  const text = value?.trim();
+  if (!text) return null;
+  const label = choiceLabel(text);
+  return label.charAt(0).toLowerCase() + label.slice(1);
+}
+
 export function BookVoiceField({ bookId }: { bookId: string }) {
   useLocale();
   const aiOn = useAiEnabled();
   const [voice, setVoice] = useState<BookVoice>({});
+  const [projectGuide, setProjectGuide] = useState<StyleGuide>({});
   useEffect(() => {
     let live = true;
     void loadBookVoice(bookId).then(
@@ -31,10 +42,18 @@ export function BookVoiceField({ bookId }: { bookId: string }) {
       },
       () => {},
     );
+    void loadGuideAfterSaves().then(
+      (stored) => {
+        if (live) setProjectGuide(stored.project ?? {});
+      },
+      () => {},
+    );
     return () => {
       live = false;
     };
   }, [bookId]);
+  const projectPov = projectChoice(projectGuide.pov);
+  const projectTense = projectChoice(projectGuide.tense);
 
   const change = (next: BookVoice) => {
     setVoice(next);
@@ -54,7 +73,9 @@ export function BookVoiceField({ bookId }: { bookId: string }) {
             change({ ...voice, pov: (e.target.value || undefined) as BookPov | undefined })
           }
         >
-          <option value="">{t("Not set")}</option>
+          <option value="">
+            {projectPov ? t("From project ({value})", { value: projectPov }) : t("Not set")}
+          </option>
           {POV_OPTIONS.map((pov) => (
             <option key={pov} value={pov}>
               {povLabel(pov)}
@@ -71,7 +92,9 @@ export function BookVoiceField({ bookId }: { bookId: string }) {
             change({ ...voice, tense: (e.target.value || undefined) as BookTense | undefined })
           }
         >
-          <option value="">{t("Not set")}</option>
+          <option value="">
+            {projectTense ? t("From project ({value})", { value: projectTense }) : t("Not set")}
+          </option>
           {TENSE_OPTIONS.map((tense) => (
             <option key={tense} value={tense}>
               {tenseLabel(tense)}

@@ -3,7 +3,9 @@ import { describe, expect, it } from "vitest";
 import {
   accentColors,
   checkboxTick,
+  COVER_COLORS,
   coverColorValue,
+  coverPalette,
   hexToHsv,
   hsvToHex,
   isHexColor,
@@ -35,6 +37,21 @@ describe("hex colors", () => {
     expect(coverColorValue("#abc")).toBeUndefined();
     expect(coverColorValue("warning")).toBeUndefined();
     expect(coverColorValue("")).toBeUndefined();
+  });
+
+  it("offers seven distinct cover presets across the color range", () => {
+    expect(COVER_COLORS).toHaveLength(7);
+    expect(new Set(COVER_COLORS).size).toBe(7);
+    for (const color of COVER_COLORS) expect(isHexColor(color)).toBe(true);
+    const hues = COVER_COLORS.map((color) => hexToHsv(color).h);
+    expect(Math.min(...hues)).toBeLessThan(20);
+    expect(Math.max(...hues) - Math.min(...hues)).toBeGreaterThan(240);
+  });
+
+  it("puts the accent color ahead of the seven presets", () => {
+    const palette = coverPalette();
+    expect(palette).toHaveLength(8);
+    expect(palette.slice(1)).toEqual([...COVER_COLORS]);
   });
 });
 

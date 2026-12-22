@@ -10,9 +10,11 @@ import {
   elementsFromDoc,
   elementsToFountain,
   formatFountainElements,
+  formatFountainMetadata,
   formatFountainTitlePage,
   fountainToDoc,
   parseFountain,
+  parseFountainMetadata,
   parseFountainScenes,
   parseFountainTitlePage,
   titlePageFieldsForBook,
@@ -164,6 +166,47 @@ describe("Fountain conversion", () => {
     expect(parseFountainTitlePage(formatFountainTitlePage(parsed.fields)).fields).toEqual(
       parsed.fields,
     );
+  });
+
+  it("reads and writes the extra title page metadata as plain lines", () => {
+    const fields = parseFountainMetadata(
+      [
+        "Credit: written by",
+        "Source: a true story",
+        "Contact:",
+        "    A. Writer",
+        "",
+        "    writer@example.com",
+        "Studio: Example Pictures",
+        "Title: From the book field",
+        "Author: From the book field",
+        "Copyright: From the book field",
+      ].join("\n"),
+    );
+    expect(fields).toEqual([
+      { key: "Credit", value: "written by" },
+      { key: "Source", value: "a true story" },
+      { key: "Contact", value: "A. Writer\n\nwriter@example.com" },
+      { key: "Studio", value: "Example Pictures" },
+    ]);
+    expect(
+      formatFountainMetadata([
+        { key: "Title", value: "Ignored" },
+        { key: "Author", value: "Ignored" },
+        { key: "Copyright", value: "Ignored" },
+        ...fields,
+      ]),
+    ).toBe(
+      [
+        "Credit: written by",
+        "Source: a true story",
+        "Contact: A. Writer",
+        "",
+        "    writer@example.com",
+        "Studio: Example Pictures",
+      ].join("\n"),
+    );
+    expect(parseFountainMetadata(formatFountainMetadata(fields))).toEqual(fields);
   });
 
   it("round trips centered text and forced page breaks", () => {

@@ -29,7 +29,9 @@ vi.mock("./CoverEditor", () => ({
   editCover: vi.fn(async () => null),
 }));
 vi.mock("../shell/ColorPicker", () => ({ ColorPicker: () => null }));
-vi.mock("../writingStyles/BookStyleField", () => ({ BookStyleField: () => null }));
+vi.mock("../writingStyles/BookStyleField", () => ({
+  BookStyleField: () => null,
+}));
 vi.mock("./BookVoiceField", () => ({
   BookVoiceField: () => <div data-testid="book-voice">Point of view Tense</div>,
 }));
@@ -63,8 +65,11 @@ describe("book settings format fields", () => {
   let host: HTMLDivElement;
 
   beforeEach(() => {
+    vi.clearAllMocks();
     meta.values.clear();
-    useProject.setState({ status: { open: true, name: "Test", path: null, dirty: false } });
+    useProject.setState({
+      status: { open: true, name: "Test", path: null, dirty: false },
+    });
     host = document.createElement("div");
     document.body.append(host);
     root = createRoot(host);
@@ -85,11 +90,19 @@ describe("book settings format fields", () => {
     host.remove();
   });
 
-  async function open() {
+  async function open(target = book) {
     await act(async () => {
-      void openBookSettings(book);
+      void openBookSettings(target);
       for (let i = 0; i < 4; i += 1) await Promise.resolve();
     });
+  }
+
+  function button(text: string): HTMLButtonElement | null {
+    return (
+      [...document.querySelectorAll<HTMLButtonElement>("button")].find(
+        (item) => item.textContent?.trim() === text,
+      ) ?? null
+    );
   }
 
   it("hides point of view and tense for a screenplay book and keeps Format", async () => {
@@ -99,12 +112,97 @@ describe("book settings format fields", () => {
     expect(document.body.textContent).not.toContain("Point of view");
     expect(document.body.textContent).not.toContain("Tense");
     expect(document.body.textContent).toContain("Format");
+    const metadataButton = button("Fountain metadata…");
+    expect(metadataButton).not.toBeNull();
+    const metadataRow = document.body.querySelector(".book-settings-fields .book-format-meta-row");
+    expect(metadataRow).not.toBeNull();
+    expect(metadataRow?.contains(metadataButton!)).toBe(true);
+    const formatRow = document.body.querySelector(".book-settings-fields .book-format-row");
+    expect(formatRow?.contains(metadataButton!)).toBe(false);
   });
 
   it("shows point of view and tense for a prose book", async () => {
     meta.values.set(FORMAT_KEY, JSON.stringify({ b1: "prose" }));
     await open();
     expect(document.body.querySelector('[data-testid="book-voice"]')).not.toBeNull();
+    expect(button("Fountain metadata…")).toBeNull();
+  });
+
+  it("puts the cover on the left and the text fields on the right", async () => {
+    meta.values.set(FORMAT_KEY, JSON.stringify({ b1: "prose" }));
+    await open();
+    const cover = document.body.querySelector(".book-settings-cover")!;
+    const fields = document.body.querySelector(".book-settings-fields")!;
+    expect(cover.textContent).toContain("Cover picture");
+    expect(cover.textContent).toContain("Cover color");
+    expect(fields.textContent).toContain("Title");
+    expect(fields.textContent).toContain("Subtitle");
+    expect(fields.textContent).not.toContain("Cover picture");
+    expect(fields.textContent).not.toContain("Cover color");
+    expect(cover.querySelector('select[aria-label="Format"]')).toBeNull();
+    const formatRow = fields.querySelector(".book-format-row");
+    expect(formatRow).not.toBeNull();
+    expect(formatRow?.querySelector('select[aria-label="Format"]')).not.toBeNull();
+    const targetField = [...fields.querySelectorAll("label.field")].find((label) =>
+      label.textContent?.includes("Target words"),
+    );
+    expect(formatRow?.contains(targetField!)).toBe(true);
+  });
+
+  it("edits the Fountain metadata lines and saves them with the book", async () => {
+    meta.values.set(FORMAT_KEY, JSON.stringify({ b1: "screenplay" }));
+    const screenplayBook: Book = {
+      ...book,
+      publishing: {
+        fountainTitlePage: [
+          { key: "Title", value: "Old title" },
+          { key: "Credit", value: "written by" },
+          { key: "Contact", value: "A. Writer\nwriter@example.com" },
+          { key: "Copyright", value: "© 2024 A. Writer" },
+        ],
+      },
+    };
+    await open(screenplayBook);
+    await act(async () => {
+      button("Fountain metadata…")!.click();
+      for (let i = 0; i < 3; i += 1) await Promise.resolve();
+    });
+    const textarea = document.body.querySelector<HTMLTextAreaElement>(
+      ".fountain-metadata textarea",
+    )!;
+    expect(textarea.value).toBe("Credit: written by\nContact: A. Writer\n    writer@example.com");
+    await act(async () => {
+      const setter = Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, "value")!.set!;
+      setter.call(
+        textarea,
+        "Credit: adapted by\nSource: A play\nContact: B. Writer\n    B. Street\nTitle: Ignored",
+      );
+      textarea.dispatchEvent(new Event("input", { bubbles: true }));
+      await Promise.resolve();
+    });
+    const metadataForm = document.body.querySelector<HTMLFormElement>(".fountain-metadata")!;
+    await act(async () => {
+      metadataForm.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true }));
+      for (let i = 0; i < 3; i += 1) await Promise.resolve();
+    });
+    expect(document.body.querySelector(".fountain-metadata")).toBeNull();
+    const form = document.body.querySelector<HTMLFormElement>("form.book-settings")!;
+    await act(async () => {
+      form.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true }));
+      for (let i = 0; i < 3; i += 1) await Promise.resolve();
+    });
+    expect(writeApi.books.update).toHaveBeenCalledWith(
+      "b1",
+      expect.objectContaining({
+        publishing: expect.objectContaining({
+          fountainTitlePage: [
+            { key: "Credit", value: "adapted by" },
+            { key: "Source", value: "A play" },
+            { key: "Contact", value: "B. Writer\nB. Street" },
+          ],
+        }),
+      }),
+    );
   });
 
   it("shows and saves the book copyright field", async () => {
@@ -143,5 +241,6 @@ describe("book settings format fields", () => {
       await Promise.resolve();
     });
     expect(document.body.querySelector('[data-testid="book-voice"]')).toBeNull();
+    expect(button("Fountain metadata…")).not.toBeNull();
   });
 });

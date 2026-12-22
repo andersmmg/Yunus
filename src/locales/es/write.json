@@ -422,5 +422,11 @@
   "Default format for new books": "Formato predeterminado para libros nuevos",
   "New books use this format unless you choose another one.": "Los libros nuevos usan este formato a menos que elijas otro.",
   "New screenplay…": "Nuevo guion…",
-  "Screenplays": "Guiones"
+  "Screenplays": "Guiones",
+  "Fountain metadata": "Metadatos de Fountain",
+  "Fountain metadata…": "Metadatos de Fountain…",
+  "Title page lines": "Líneas de la página de título",
+  "These lines go on the title page of Fountain exports. Title, author and copyright come from the fields in Book settings.": "Estas líneas van en la página de título de las exportaciones de Fountain. El título, el autor y los derechos de autor salen de los campos de Ajustes del libro.",
+  "Use one Key: value line for each item. Indent extra lines with four spaces.": "Escribe una línea Key: value por elemento. Indenta las líneas adicionales con cuatro espacios.",
+  "From project ({value})": "Del proyecto ({value})"
 }
