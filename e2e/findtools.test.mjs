@@ -806,7 +806,8 @@ describe("find, make a page, inbox", () => {
     const read = page.locator(".read-scene-text .ProseMirror");
     await read.waitFor();
     await selectText("Salt Harbor", ".read-scene-text .ProseMirror");
-    await menu().getByRole("button", { name: "Make a page" }).click();
+    await menu().getByRole("button", { name: "New page" }).waitFor();
+    await page.keyboard.press("Alt+L");
     const dialog = page.getByRole("dialog", { name: "Make a page" });
     await dialog.waitFor();
     await page.locator('.write-page .ProseMirror[contenteditable="true"]').waitFor();

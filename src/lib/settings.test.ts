@@ -38,6 +38,7 @@ describe("writing style", () => {
       pageWidth: "36em",
       paragraphs: "indented",
     });
+    expect(writingStyle({ paragraphStyle: "both" }).paragraphs).toBe("both");
   });
 
   it("copes with anything a hand-edited settings file could hold", () => {

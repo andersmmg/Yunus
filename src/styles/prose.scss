@@ -30,13 +30,18 @@
   margin: 0 0 0.75em;
 }
 
-/* A printed novel's paragraphs: no gap, each indented except the first after a break. */
-[data-paragraphs="indented"] .prose-manuscript > p {
-  margin-bottom: 0;
+/* A printed novel's paragraphs: each indented except the first after a break, with no gap or with spacing too. */
+[data-paragraphs="indented"] .prose-manuscript > p,
+[data-paragraphs="both"] .prose-manuscript > p {
   text-indent: 1.5em;
 }
+[data-paragraphs="indented"] .prose-manuscript > p {
+  margin-bottom: 0;
+}
 [data-paragraphs="indented"] .prose-manuscript > p:first-child,
-[data-paragraphs="indented"] .prose-manuscript > :not(p) + p {
+[data-paragraphs="indented"] .prose-manuscript > :not(p) + p,
+[data-paragraphs="both"] .prose-manuscript > p:first-child,
+[data-paragraphs="both"] .prose-manuscript > :not(p) + p {
   text-indent: 0;
 }
 [data-paragraphs="indented"] .prose-manuscript > p:has(+ :not(p)) {

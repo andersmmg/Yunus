@@ -148,6 +148,7 @@ function RoundingRow(props: {
 const paragraphStyles = (): { value: ParagraphStyle; label: string }[] => [
   { value: "spaced", label: t("Spaced paragraphs") },
   { value: "indented", label: t("First-line indents") },
+  { value: "both", label: t("Both") },
 ];
 
 const DEFAULT_SCALE = 1;

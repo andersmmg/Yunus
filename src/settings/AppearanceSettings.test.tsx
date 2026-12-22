@@ -264,6 +264,12 @@ describe("AppearanceSettings", () => {
     expect(editor.lineSpacing).toBe(2.2);
     expect(editor.pageWidth).toBe(36);
     expect(editor.paragraphStyle).toBe("indented");
+    const both = [...host.querySelectorAll<HTMLButtonElement>("button")].find(
+      (button) => button.textContent === "Both",
+    )!;
+    await act(async () => both.click());
+    editor = useSettings.getState().settings.editor;
+    expect(editor.paragraphStyle).toBe("both");
     expect(host.textContent).toContain("Line spacing: 2.20");
     expect(host.textContent).toContain("Writing page width: 36 em");
     expect(useSettings.getState().settings.appearance.overrides.rounding).toBe(1.5);
@@ -285,7 +291,7 @@ describe("AppearanceSettings", () => {
     expect(editor.writingFont).toBe("georgia");
     expect(editor.lineSpacing).toBe(2.2);
     expect(editor.pageWidth).toBe(36);
-    expect(editor.paragraphStyle).toBe("indented");
+    expect(editor.paragraphStyle).toBe("both");
     expect(useSettings.getState().settings.appearance.overrides.accentColor).toBe("#3366cc");
 
     await act(async () => pageButton("Reset page").click());

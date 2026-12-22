@@ -283,6 +283,7 @@
   "Made a draft page for “{title}” and linked to it.": "Une page brouillon a été créée pour « {title} » et liée.",
   "Main page": "Page d’accueil",
   "Make a new page with this name and link to it ({shortcut})": "Créer une nouvelle page portant ce nom et y mettre un lien ({shortcut})",
+  "Make a new page with this name and open it ({shortcut})": "Créer une nouvelle page portant ce nom et l’ouvrir ({shortcut})",
   "Make a page": "Créer une page",
   "Mark as canon": "Marquer comme canon",
   "Match case": "Respecter la casse",

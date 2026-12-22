@@ -283,6 +283,7 @@
   "Made a draft page for “{title}” and linked to it.": "Se creó un borrador de página para «{title}» y se enlazó.",
   "Main page": "Página principal",
   "Make a new page with this name and link to it ({shortcut})": "Crear una página nueva con este nombre y enlazarla ({shortcut})",
+  "Make a new page with this name and open it ({shortcut})": "Crear una página nueva con este nombre y abrirla ({shortcut})",
   "Make a page": "Crear una página",
   "Mark as canon": "Marcar como canon",
   "Match case": "Distinguir mayúsculas y minúsculas",

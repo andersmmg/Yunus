@@ -116,7 +116,7 @@ export const DEFAULT_THEME_OVERRIDES: ThemeOverrides = {
   uiFont: "",
 };
 
-export type ParagraphStyle = "spaced" | "indented";
+export type ParagraphStyle = "spaced" | "indented" | "both";
 
 /** Line spacing and page width, in the units the settings screen shows. */
 export const LINE_SPACING = { min: 1.2, max: 2.6, step: 0.05, standard: 1.75 };
@@ -160,7 +160,10 @@ export function writingStyle(editor: {
     font: fontStack(editor.writingFont),
     lineHeight: String(clamp(editor.lineSpacing, LINE_SPACING)),
     pageWidth: `${clamp(editor.pageWidth, PAGE_WIDTH)}em`,
-    paragraphs: editor.paragraphStyle === "indented" ? "indented" : "spaced",
+    paragraphs:
+      editor.paragraphStyle === "indented" || editor.paragraphStyle === "both"
+        ? editor.paragraphStyle
+        : "spaced",
   };
 }
 

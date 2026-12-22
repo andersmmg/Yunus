@@ -268,6 +268,7 @@
   "Book to check": "Libro que comprobar",
   "Book, {chapters}, {scenes}": "Libro, {chapters}, {scenes}",
   "Born": "Nacimiento",
+  "Both": "Ambos",
   "Born {date}": "Nació en {date}",
   "Born in {born}, {page} would be about {expected} in {scene} ({date}), not {age}. If the age changes during the story, add that as a change on the field.": "Si nació en {born}, {page} tendría unos {expected} en {scene} ({date}), no {age}. Si la edad cambia a lo largo de la historia, añádelo como un cambio en el campo.",
   "Bring in any picture of your world, then click on it to pin places, people and events. A pin can open the page it links to, and each page can list the maps it appears on.": "Trae cualquier imagen de tu mundo y haz clic en ella para marcar lugares, personas y acontecimientos. Un marcador puede abrir la página a la que enlaza, y cada página puede mostrar los mapas en los que aparece.",
