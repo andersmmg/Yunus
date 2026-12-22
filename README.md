@@ -1,4 +1,4 @@
-<p align="center"><i>&ldquo;You will own everything, and you will be happy.&rdquo;</i></p>
+<p align="center"><i>&ldquo;For worlds too big to keep in your head.&rdquo;</i></p>
 
 <p align="center">
   <img src="docs/brand/yunus-icon.png" width="128" height="128" alt="Yunus icon: a white Y on a brown tile">

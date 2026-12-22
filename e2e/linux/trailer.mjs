@@ -481,7 +481,7 @@ try {
     card.innerHTML = `
       <img src="data:image/png;base64,${icon}" width="220" height="220" alt="" style="border-radius:36px;box-shadow:0 10px 40px var(--shadow)">
       <div style="font:600 84px/1.1 var(--font-heading, serif);margin-top:14px">Yunus</div>
-      <div style="font-style:italic;font-size:30px;color:var(--text-muted)">“You will own everything, and you will be happy.”</div>
+      <div style="font-style:italic;font-size:30px;color:var(--text-muted)">“For worlds too big to keep in your head.”</div>
       <div style="font-size:24px;color:var(--accent);margin-top:18px">Free and open source · AGPL-3.0</div>`;
     document.body.appendChild(card);
   }, icon);
