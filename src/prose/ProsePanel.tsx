@@ -446,7 +446,7 @@ function ProsePanel({ sceneId }: { sceneId: string }) {
                   {shown.readingLevel
                     ? t("{level}, grade {grade}", {
                         level: readingLevelLabel(shown.readingLevel),
-                        grade: Math.round(shown.gradeLevel ?? 0),
+                        grade: (shown.gradeLevel ?? 0).toFixed(1),
                       })
                     : t("Not enough text")}
                 </dd>

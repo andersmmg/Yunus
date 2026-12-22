@@ -9,8 +9,10 @@ import {
   findOverused,
   LEAF_NODES,
   mergeCounts,
+  readingLevelFor,
   segmentsFromDoc,
   sentenceRanges,
+  shownGrade,
   splitSentences,
   syllables,
   tokenize,
@@ -100,11 +102,16 @@ describe("splitSentences", () => {
     expect(sentencesIn("What?! Really… Yes.")).toEqual(["What?!", "Really…", "Yes."]);
   });
 
-  it("treats a line break as an end, so verse is not one long sentence", () => {
+  it("joins lines inside a paragraph into one sentence", () => {
     expect(sentencesIn("The moon is high\nThe road is long")).toEqual([
-      "The moon is high",
-      "The road is long",
+      "The moon is high\nThe road is long",
     ]);
+    expect(sentencesIn("One line.\nThe next.")).toEqual(["One line.", "The next."]);
+  });
+
+  it("does not make an empty sentence from a trailing line break", () => {
+    expect(sentencesIn("A line\n")).toEqual(["A line"]);
+    expect(sentencesIn("One.\n")).toEqual(["One."]);
   });
 
   it("includes a last sentence with no full stop", () => {
@@ -125,6 +132,73 @@ describe("syllables", () => {
     expect(syllables("reading")).toBe(2);
     expect(syllables("elephant")).toBe(3);
     expect(syllables("")).toBe(0);
+  });
+
+  it("drops a silent final e, but keeps consonant and le", () => {
+    expect(syllables("make")).toBe(1);
+    expect(syllables("time")).toBe(1);
+    expect(syllables("table")).toBe(2);
+    expect(syllables("little")).toBe(2);
+  });
+
+  it("splits some vowel pairs and keeps others together", () => {
+    expect(syllables("giant")).toBe(2);
+    expect(syllables("radio")).toBe(3);
+    expect(syllables("rain")).toBe(1);
+    expect(syllables("people")).toBe(2);
+  });
+
+  it("counts y as a vowel", () => {
+    expect(syllables("happy")).toBe(2);
+    expect(syllables("sky")).toBe(1);
+  });
+
+  it("handles ed and es endings", () => {
+    expect(syllables("wanted")).toBe(2);
+    expect(syllables("played")).toBe(1);
+    expect(syllables("walked")).toBe(1);
+    expect(syllables("boxes")).toBe(2);
+    expect(syllables("makes")).toBe(1);
+  });
+
+  it("gives every word with letters at least one syllable", () => {
+    expect(syllables("the")).toBe(1);
+    expect(syllables("a")).toBe(1);
+    expect(syllables("rhythm")).toBeGreaterThanOrEqual(1);
+    expect(syllables("123")).toBe(0);
+  });
+});
+
+describe("words without letters", () => {
+  it("does not count numbers or punctuation as words or syllables", () => {
+    const report = analyze([paragraph("In 1984 there were 3.14 cats and 42 7 dogs.")]);
+    expect(report.words).toBe(6);
+    expect(report.sentences).toBe(1);
+    expect(report.longestSentenceWords).toBe(6);
+  });
+
+  it("finds no words in numbers alone", () => {
+    const report = analyze([paragraph("123 456. 789!")]);
+    expect(report.words).toBe(0);
+    expect(report.sentences).toBe(0);
+    expect(report.gradeLevel).toBeNull();
+  });
+});
+
+describe("grade label", () => {
+  it("rounds the shown grade to one decimal place", () => {
+    expect(shownGrade(6.24)).toBe(6.2);
+    expect(shownGrade(5.99)).toBe(6);
+  });
+
+  it("takes the label from the value shown", () => {
+    expect(readingLevelFor(5.94)).toBe("Very easy");
+    expect(readingLevelFor(5.95)).toBe("Easy");
+    expect(readingLevelFor(5.99)).toBe("Easy");
+    expect(readingLevelFor(8.96)).toBe("Average");
+    expect(readingLevelFor(8.94)).toBe("Easy");
+    expect(readingLevelFor(12.96)).toBe("Difficult");
+    expect(readingLevelFor(16.96)).toBe("Very difficult");
   });
 });
 
@@ -543,8 +617,7 @@ describe("segmentsFromDoc", () => {
     const real = schema.nodeFromJSON(doc);
     const ranges = sentenceRanges(segmentsFromDoc(doc));
     expect(ranges.map((r) => real.textBetween(r.from, r.to, " ", " "))).toEqual([
-      "She felt",
-      "it  here.",
+      "She felt it  here.",
       "Quoted words.",
       "Listed.",
       "Last one.",

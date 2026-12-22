@@ -219,12 +219,6 @@ export function splitSentences(text: string): { start: number; end: number }[] {
   let i = 0;
   while (i < text.length) {
     const c = text[i];
-    if (c === "\n") {
-      push(sentenceStart, i);
-      sentenceStart = i + 1;
-      i += 1;
-      continue;
-    }
     if (!TERMINATOR.test(c!)) {
       i += 1;
       continue;
@@ -238,12 +232,13 @@ export function splitSentences(text: string): { start: number; end: number }[] {
     while (end < text.length && CLOSER.test(text[end]!)) end += 1;
     const next = text[end];
     let after = end;
-    while (after < text.length && text[after] === " ") after += 1;
+    while (after < text.length && /\s/.test(text[after]!)) after += 1;
     const following = text[after];
-    const atEnd = next === undefined || next === "\n";
+    const atEnd = next === undefined;
     const boundary =
       atEnd ||
-      (/\s/.test(next) &&
+      (next !== undefined &&
+        /\s/.test(next) &&
         !(onlyOneDot && endsWithAbbreviation(text, i)) &&
         !(following !== undefined && /\p{Ll}/u.test(following)));
     if (boundary) {
@@ -256,13 +251,54 @@ export function splitSentences(text: string): { start: number; end: number }[] {
   return out;
 }
 
+/** Vowel runs that are two syllables, not one. */
+const SPLIT_VOWELS = new Set(["ia", "io", "ua", "eo"]);
+
+function countVowelGroups(word: string): number {
+  // A leading "y" is a consonant, as in "yes" and "yellow".
+  const w = word.startsWith("y") ? word.slice(1) : word;
+  let count = 0;
+  for (const match of w.matchAll(/[aeiouy]+/g)) {
+    const run = match[0];
+    const start = match.index;
+    let groups = 1;
+    for (let i = 0; i < run.length - 1; i += 1) {
+      const pair = run.slice(i, i + 2);
+      if (!SPLIT_VOWELS.has(pair)) continue;
+      // "-tion", "-sion" and "-cion" keep their "io" together.
+      const before = start + i > 0 ? w[start + i - 1] : undefined;
+      if (pair === "io" && before !== undefined && /[tsc]/.test(before)) continue;
+      groups += 1;
+    }
+    count += groups;
+  }
+  return count;
+}
+
 /** A plain estimate of a word's syllables in English. */
 export function syllables(word: string): number {
-  const w = word.toLowerCase().replace(/[^a-z]/g, "");
+  let w = word.toLowerCase().replace(/[^a-z]/g, "");
   if (w.length === 0) return 0;
-  if (w.length <= 3) return 1;
-  const trimmed = w.replace(/(?:[^laeiouy]es|ed|[^laeiouy]e)$/, "").replace(/^y/, "");
-  return trimmed.match(/[aeiouy]{1,2}/g)?.length ?? 1;
+  if (w === "people" || w === "peoples") return 2;
+  // A consonant and "le" at the end make a syllable of their own: "table", "little".
+  if (w.length > 3 && /[^aeiouy]le$/.test(w)) {
+    return countVowelGroups(w.slice(0, -2)) + 1;
+  }
+  // The same ending with a plural "s": "tables", "bottles".
+  if (w.length > 4 && /[^aeiouy]les$/.test(w)) {
+    return countVowelGroups(w.slice(0, -3)) + 1;
+  }
+  // "-es" is silent unless the word ends in s, x, z, ch or sh: "makes", "boxes".
+  if (w.length > 2 && w.endsWith("es") && !/(?:s|x|z|ch|sh)es$/.test(w)) {
+    w = w.slice(0, -2);
+  }
+  // "-ed" is silent unless it follows t or d: "walked", "wanted".
+  if (w.length > 2 && w.endsWith("ed") && !/(?:t|d)ed$/.test(w)) {
+    w = w.slice(0, -2);
+  }
+  // A silent final "e" is not a syllable: "make", "time".
+  if (w.length > 2 && w.endsWith("e")) w = w.slice(0, -1);
+  return Math.max(1, countVowelGroups(w));
 }
 
 /**
@@ -277,6 +313,16 @@ function levelName(grade: number): ReadingLevel {
   if (grade < 13) return "Average";
   if (grade < 17) return "Difficult";
   return "Very difficult";
+}
+
+/** The grade as the panel shows it, to one decimal place. */
+export function shownGrade(grade: number): number {
+  return Math.round(Math.max(0, grade) * 10) / 10;
+}
+
+/** The reading level for a raw grade, named from the rounded value the user sees. */
+export function readingLevelFor(grade: number): ReadingLevel {
+  return levelName(shownGrade(grade));
 }
 
 // ---------------------------------------------------------------------------
@@ -346,7 +392,7 @@ export interface TextCounts {
 
 /** Tokens with what can be a phrase: runs inside one sentence. */
 function sentencesOf(segment: ProseSegment): { start: number; end: number; tokens: WordToken[] }[] {
-  const all = tokenize(segment.text);
+  const all = tokenize(segment.text).filter((token) => /[a-z]/.test(token.key));
   let index = 0;
   return splitSentences(segment.text).map((sentence) => {
     const tokens: WordToken[] = [];
@@ -648,7 +694,8 @@ export function analyze(
   const judged = totalWords >= 30 && totalSentences > 0 && lettersWords >= totalWords / 2;
   const wordsPerSentence = totalSentences > 0 ? totalWords / totalSentences : 0;
   const syllablesPerWord = totalWords > 0 ? totalSyllables / totalWords : 0;
-  const grade = judged ? 0.39 * wordsPerSentence + 11.8 * syllablesPerWord - 15.59 : null;
+  const rawGrade = judged ? 0.39 * wordsPerSentence + 11.8 * syllablesPerWord - 15.59 : null;
+  const grade = rawGrade === null ? null : shownGrade(rawGrade);
   const ease = judged ? 206.835 - 1.015 * wordsPerSentence - 84.6 * syllablesPerWord : null;
 
   return {
@@ -660,7 +707,7 @@ export function analyze(
     sentenceLengths: buckets,
     averageSentenceWords: wordsPerSentence,
     longestSentenceWords: longest,
-    gradeLevel: grade === null ? null : Math.max(0, grade),
+    gradeLevel: grade,
     readingEase: ease,
     readingLevel: grade === null ? null : levelName(grade),
     readingMinutes: totalWords / READING_WORDS_PER_MINUTE,
