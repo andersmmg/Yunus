@@ -1,5 +1,5 @@
 import { execFileSync } from "node:child_process";
-import { readFileSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 import { resolve } from "node:path";
 
 import { afterEach, describe, expect, it } from "vitest";
@@ -91,6 +91,26 @@ describe("catalogs", () => {
       const catalog = JSON.parse(
         readFileSync(resolve(`src/locales/${code}.json`), "utf8"),
       ) as Record<string, string>;
+      const moduleDir = resolve(`src/locales/${code}`);
+      let modules: string[] = [];
+      try {
+        modules = readdirSync(moduleDir).filter((name) => name.endsWith(".json"));
+      } catch (error) {
+        if ((error as NodeJS.ErrnoException).code !== "ENOENT") throw error;
+      }
+      for (const name of modules) {
+        const part = JSON.parse(readFileSync(resolve(moduleDir, name), "utf8")) as Record<
+          string,
+          string
+        >;
+        for (const [english, translated] of Object.entries(part)) {
+          expect(translated, `${code}/${name}: ${english}`).not.toBe("");
+          expect(placeholders(translated), `${code}/${name}: ${english}`).toEqual(
+            placeholders(english),
+          );
+        }
+        Object.assign(catalog, part);
+      }
       expect(Object.keys(catalog).length).toBeGreaterThan(50);
       for (const [english, translated] of Object.entries(catalog)) {
         expect(translated, `${code}: ${english}`).not.toBe("");

@@ -58,6 +58,8 @@ harper-core = { version = "3.2.0", features = ["concurrent"] }
 # Reading the compressed streams of PDFs from WebKitGTK (src/rpc/print_stamp.rs). Already
 # in the build through other crates.
 flate2 = { version = "1", default-features = false, features = ["rust_backend"] }
+bzip2 = "0.6"
+zip = { version = "8.6.0", default-features = false, features = ["deflate-flate2"] }
 
 # These must stay at the versions wry uses, because `print_devtools` in lib.rs calls its
 # webview directly. Cargo reports a type mismatch at build time if they drift.

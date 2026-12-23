@@ -83,6 +83,10 @@ impl Paths {
     pub fn themes(&self) -> PathBuf {
         self.root.join("themes")
     }
+
+    pub fn dictionaries(&self) -> PathBuf {
+        self.root.join("dictionaries")
+    }
 }
 
 fn exe_dir() -> Option<PathBuf> {

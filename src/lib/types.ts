@@ -278,3 +278,46 @@ export interface PickOptions {
   filters?: PickFilter[];
   multiple?: boolean;
 }
+
+export interface DictionaryMeta {
+  id: string;
+  name: string;
+  kind: "stardict" | "wordnet";
+  source: string;
+  license: string;
+  description: string;
+  website: string;
+  author: string;
+  entryCount: number;
+  installedAt: string;
+  enabled: boolean;
+}
+
+export interface DictionarySense {
+  partOfSpeech?: string;
+  definition: string;
+  definitionHtml?: string;
+  fromBlockquote?: boolean;
+  listKind?: "ordered" | "unordered";
+  examples: string[];
+  synonyms: string[];
+  antonyms: string[];
+}
+
+export interface LookupSense extends DictionarySense {
+  dictionaryId: string;
+  dictionaryName: string;
+}
+
+export interface DictionaryPrepareFailure {
+  dictionary: string;
+  reason: string;
+}
+
+export interface DictionaryLookup {
+  word: string;
+  found: boolean;
+  senses: LookupSense[];
+  preparing?: string[];
+  failed?: DictionaryPrepareFailure[];
+}

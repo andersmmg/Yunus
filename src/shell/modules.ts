@@ -22,6 +22,7 @@ import { registerBrainstorm } from "../brainstorm";
 import { registerPlan } from "../plan";
 import { registerQuestionnaire } from "../questionnaire";
 import { registerNames } from "../names";
+import { registerDictionaries } from "../dictionaries";
 
 /** Lets every feature module add its commands. Runs once at startup. */
 export function registerModules() {
@@ -51,4 +52,5 @@ export function registerModules() {
   registerPlan();
   registerQuestionnaire();
   registerNames();
+  registerDictionaries();
 }

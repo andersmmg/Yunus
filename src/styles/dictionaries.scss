@@ -1,0 +1,363 @@
+.dictionary-lookup {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+}
+
+.dictionary-lookup-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem 0.75rem;
+}
+
+.dictionary-lookup-head .dialog-title {
+  margin: 0;
+}
+
+.dictionary-scope {
+  position: relative;
+}
+
+.dictionary-scope-button {
+  white-space: nowrap;
+}
+
+.dictionary-scope-menu {
+  z-index: 150;
+  box-sizing: border-box;
+  display: grid;
+  gap: 0.125rem;
+  overflow-y: auto;
+  padding: 0.375rem;
+  background: var(--surface);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-2xl);
+  box-shadow: var(--shadow);
+}
+
+.dictionary-scope-item {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-width: 0;
+  min-height: 2rem;
+  padding: 0.25rem 0.5rem;
+  border-radius: var(--radius-lg);
+  color: var(--text);
+  font-size: 0.875rem;
+  cursor: pointer;
+}
+
+.dictionary-scope-item:hover {
+  background: var(--surface-3);
+}
+
+.dictionary-scope-item span {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.dictionary-search {
+  display: flex;
+  gap: 0.5rem;
+  align-items: center;
+}
+
+.dictionary-search-input {
+  flex: 1;
+  min-width: 0;
+  font-size: 1rem;
+  padding: 0.5rem 0.625rem;
+}
+
+.dictionary-status,
+.dictionary-empty,
+.dictionary-results-title {
+  color: var(--text-muted);
+}
+
+.dictionary-results {
+  display: flex;
+  flex-direction: column;
+  gap: 0.625rem;
+}
+
+.dictionary-senses {
+  list-style: none;
+  display: grid;
+  gap: 0.625rem;
+  max-height: min(28rem, 58vh);
+  overflow-y: auto;
+  margin: 0 -0.25rem;
+  padding: 0 0.25rem;
+}
+
+.dictionary-sense-group {
+  padding: 0.625rem 0.75rem;
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-2xl);
+}
+
+.dictionary-pos {
+  margin: 0 0 0.375rem;
+  color: var(--text-muted);
+  font-size: 0.75rem;
+  font-style: italic;
+  font-weight: 600;
+}
+
+.dictionary-sense-list {
+  display: grid;
+  gap: 0.5rem;
+  margin: 0;
+  padding-left: 1.5rem;
+}
+
+.dictionary-sense-list > .dictionary-sense::marker {
+  color: var(--text-muted);
+}
+
+.dictionary-sense-list-blocks {
+  list-style: none;
+  padding-left: 0;
+}
+
+.dictionary-sense + .dictionary-sense {
+  padding-top: 0.5rem;
+  border-top: 1px solid var(--border);
+}
+
+.dictionary-definition {
+  margin: 0;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+  white-space: pre-line;
+}
+
+.dictionary-definition ol,
+.dictionary-definition ul {
+  margin: 0.25rem 0 0;
+  padding-left: 1.25rem;
+}
+
+.dictionary-definition li + li {
+  margin-top: 0.15rem;
+}
+
+.dictionary-definition p + p {
+  margin-top: 0.375rem;
+}
+
+.dictionary-definition blockquote {
+  margin: 0;
+  padding-left: 0.75rem;
+}
+
+.dictionary-definition blockquote + blockquote {
+  margin-top: 0.4rem;
+}
+
+.dictionary-kref {
+  position: relative;
+  display: inline;
+  margin: 0;
+  padding: 0;
+  border: none;
+  border-radius: 0.35rem;
+  background: transparent;
+  color: var(--link);
+  font: inherit;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  cursor: pointer;
+}
+
+.dictionary-kref::after {
+  content: "";
+  position: absolute;
+  inset: -0.4rem 0;
+}
+
+.dictionary-kref:hover {
+  color: var(--link-hover);
+}
+
+.dictionary-examples {
+  margin: 0.375rem 0 0;
+  padding-left: 1.125rem;
+  color: var(--text-muted);
+  font-size: 0.8125rem;
+  font-style: italic;
+}
+
+.dictionary-relations {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.25rem 0.5rem;
+  margin-top: 0.5rem;
+  font-size: 0.8125rem;
+}
+
+.dictionary-relations-label {
+  color: var(--text-muted);
+  font-weight: 500;
+}
+
+.dictionary-word {
+  font: inherit;
+  padding: 0;
+  border: none;
+  background: none;
+  color: var(--link);
+  cursor: pointer;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.dictionary-word:hover {
+  color: var(--link-hover);
+}
+
+.dictionary-source {
+  margin-top: 0.5rem;
+  color: var(--text-faint);
+  font-size: 0.75rem;
+}
+
+.dictionary-no-sources {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.625rem 0.75rem;
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-2xl);
+  color: var(--text-muted);
+}
+
+.dictionary-actions-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin-bottom: 0.625rem;
+}
+
+.dictionary-progress {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  margin-bottom: 0.625rem;
+  color: var(--text-muted);
+  font-size: 0.8125rem;
+}
+
+.dictionary-progress progress {
+  flex: 1;
+  min-width: 8rem;
+  height: 0.5rem;
+}
+
+.dictionary-attribution {
+  margin-bottom: 0.75rem;
+  max-width: 42rem;
+}
+
+.dictionary-attribution .field-hint {
+  margin-top: 0;
+  margin-bottom: 0.25rem;
+}
+
+.dictionary-attribution-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem 1rem;
+  font-size: 0.8125rem;
+}
+
+.dictionary-error,
+.dictionary-notice {
+  margin: 0.5rem 0;
+}
+
+.dictionary-notice {
+  color: var(--text-muted);
+}
+
+.dictionary-installed-list,
+.dictionary-credits {
+  list-style: none;
+  display: grid;
+  gap: 0.625rem;
+  max-width: 42rem;
+}
+
+.dictionary-installed-item,
+.dictionary-credit {
+  padding: 0.625rem 0.75rem;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-2xl);
+}
+
+.dictionary-installed-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 0.5rem 1rem;
+}
+
+.dictionary-installed-title {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+  min-width: 0;
+}
+
+.dictionary-enable-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.375rem;
+  min-height: 2rem;
+  margin-left: auto;
+  color: var(--text-muted);
+  font-size: 0.8125rem;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.dictionary-installed-meta,
+.dictionary-installed-desc,
+.dictionary-credit div {
+  margin-top: 0.25rem;
+  color: var(--text-muted);
+  font-size: 0.8125rem;
+  overflow-wrap: anywhere;
+}
+
+.dictionary-installed-license {
+  margin-top: 0.375rem;
+  color: var(--text-faint);
+  font-size: 0.75rem;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  max-height: 8rem;
+  overflow-y: auto;
+}
+
+.dictionary-installed-actions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  margin-top: 0.5rem;
+}

@@ -6,6 +6,8 @@ import type {
   Backlinks,
   Book,
   Bootstrap,
+  DictionaryLookup,
+  DictionaryMeta,
   Infobox,
   Node,
   NodeKind,
@@ -69,6 +71,16 @@ export const settings = {
 export const themes = {
   list: () => rpc<{ folder: string; files: { file: string; text: string }[] }>("themes.list"),
   openFolder: () => rpc<boolean>("themes.openFolder"),
+};
+
+export const dictionaries = {
+  list: () => rpc<DictionaryMeta[]>("dictionaries.list"),
+  lookup: (word: string) => rpc<DictionaryLookup>("dictionaries.lookup", { word }),
+  importStarDict: (path: string) => rpc<DictionaryMeta>("dictionaries.importStarDict", { path }),
+  downloadWordNet: () => rpc<DictionaryMeta>("dictionaries.downloadWordNet"),
+  remove: (id: string) => rpc<boolean>("dictionaries.remove", { id }),
+  setEnabled: (id: string, enabled: boolean) =>
+    rpc<DictionaryMeta>("dictionaries.setEnabled", { id, enabled }),
 };
 
 /** Paths must come from one of the `pick` calls in this run. */

@@ -5,6 +5,7 @@ pub mod app;
 pub mod canvas;
 pub mod comments;
 pub mod consistency;
+pub mod dictionaries;
 pub mod embeddings;
 pub mod extras;
 pub mod family;
@@ -105,6 +106,7 @@ pub fn dispatch(engine: &Engine, method: &str, params: Value) -> AppResult<Value
         "ideas" => ideas::handle(engine, action, params),
         "media" => media::handle(engine, action, params),
         "canvases" => canvas::handle(engine, action, params),
+        "dictionaries" => dictionaries::handle(engine, action, params),
         _ => Err(unknown(method)),
     }
 }

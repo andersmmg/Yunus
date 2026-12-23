@@ -50,6 +50,7 @@ import {
 import { recordRecentStyle } from "../../writingStyles/store";
 import { WriteAsSceneItems } from "../../ai/drafting/MenuItems";
 import { LinkButton } from "../makePage/LinkButton";
+import { openDictionaryLookup } from "../../dictionaries/DictionaryLookupDialog";
 import { commentState, startComment } from "../comments/extension";
 import { selectionOnPage } from "../pageSelection";
 import type { EditorSource } from "../RichEditor";
@@ -1053,6 +1054,19 @@ export function SelectionMenu({ editor, source }: { editor: Editor; source: Edit
             to={selected.to}
             onDialog={() => setSelected(null)}
           />
+          <button
+            type="button"
+            className="btn btn-sm"
+            title={t("Define the selected word")}
+            onMouseDown={(e) => e.preventDefault()}
+            onClick={() => {
+              const word = editor.state.doc.textBetween(selected.from, selected.to, " ").trim();
+              setSelected(null);
+              void openDictionaryLookup(word);
+            }}
+          >
+            {t("Look up word")}
+          </button>
           {commentState(editor) && (
             <button
               type="button"

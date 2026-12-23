@@ -15,6 +15,7 @@ import { LanguageSettings } from "./LanguageSettings";
 import { HistoryRetention } from "./HistoryRetention";
 import { RangeRow } from "./RangeRow";
 import { AppearanceSettings } from "./AppearanceSettings";
+import { DictionariesSettings } from "../dictionaries";
 import {
   SCREENPLAY_KINDS,
   cleanKind,
@@ -56,6 +57,7 @@ const tabs = () => [
   { id: "appearance", label: t("Appearance") },
   { id: "editor", label: t("Writing") },
   { id: "language", label: t("Language") },
+  { id: "dictionaries", label: t("Dictionaries") },
   { id: "saving", label: t("Saving") },
   { id: "ai", label: t("AI") },
   { id: "support", label: t("System") },
@@ -338,6 +340,7 @@ export function SettingsView({ tab }: { tab?: string }) {
       {active === "appearance" && <AppearanceSettings />}
       {active === "editor" && <WritingSettings />}
       {active === "language" && <LanguageSettings />}
+      {active === "dictionaries" && <DictionariesSettings />}
       {active === "saving" && <Saving />}
       {active === "ai" && <AiSettings />}
       {active === "support" && <SupportSettings />}
